@@ -47,9 +47,9 @@ class ProductSpecApiTest {
     void rejectsUnauthenticatedCreateAndInvalidBody() {
         Map<String, Object> body = Map.of("spec_name", "Test", "spec_value", "1.5", "spec_unit", "kg");
         assertStatus(ApiTestSupport.jsonRequest(base).body(body).post(LIST.formatted(productId)), 401, "POST specs without auth");
-        String token = ApiTestSupport.login(base,
-                ApiTestSupport.accountSetting("productSpec", "admin", "email", "admin@practicesoftwaretesting.com"),
-                ApiTestSupport.accountSetting("productSpec", "admin", "password", "welcome01"), "admin");
+        String token = ApiTestSupport.loginFresh(base,
+                ApiTestSupport.accountSetting("productSpec", "admin", "email", ApiTestSupport.defaultAccountEmail("admin")),
+                ApiTestSupport.accountSetting("productSpec", "admin", "password", ""), "admin");
         assertStatus(ApiTestSupport.jsonRequest(base, token).body(Map.of()).post(LIST.formatted(productId)), 422, "POST specs empty body as admin");
     }
 
@@ -74,9 +74,9 @@ class ProductSpecApiTest {
         Assumptions.assumeTrue(Boolean.parseBoolean(ApiTestSupport.setting(
                 "productSpec.allowPersistentWrites", "PRODUCT_SPEC_ALLOW_PERSISTENT_WRITES", "false")),
                 "Specification mutations are disabled unless explicitly enabled");
-        String token = ApiTestSupport.login(base,
-                ApiTestSupport.accountSetting("productSpec", "admin", "email", "admin@practicesoftwaretesting.com"),
-                ApiTestSupport.accountSetting("productSpec", "admin", "password", "welcome01"), "admin");
+        String token = ApiTestSupport.loginFresh(base,
+                ApiTestSupport.accountSetting("productSpec", "admin", "email", ApiTestSupport.defaultAccountEmail("admin")),
+                ApiTestSupport.accountSetting("productSpec", "admin", "password", ""), "admin");
         Map<String, Object> body = Map.of("spec_name", "API test " + System.nanoTime(), "spec_value", "1.5", "spec_unit", "kg");
         String specId = null;
         try {

@@ -34,8 +34,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BrandsApiTest {
     private static final int SEARCH_RETRY_ATTEMPTS = 3;
     private static final long SEARCH_RETRY_DELAY_MILLIS = 200;
-    private static final String DEFAULT_ADMIN_EMAIL = "admin@practicesoftwaretesting.com";
-    private static final String DEFAULT_ADMIN_PASSWORD = "welcome01";
+    private static final String DEFAULT_ADMIN_EMAIL = ApiTestSupport.defaultAccountEmail("admin");
+    private static final String DEFAULT_ADMIN_PASSWORD = "";
     private static final ObjectMapper MAPPER = new ObjectMapper()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
             .setSerializationInclusion(JsonInclude.Include.NON_NULL);

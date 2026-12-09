@@ -33,12 +33,12 @@ class ReportApiTest {
     static void configure() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "report");
         base = ApiTestSupport.baseRequest("report");
-        adminToken = ApiTestSupport.login(base,
-                ApiTestSupport.accountSetting("report", "admin", "email", "admin@practicesoftwaretesting.com"),
-                ApiTestSupport.accountSetting("report", "admin", "password", "welcome01"), "admin");
-        String userEmail = ApiTestSupport.accountSetting("report", "user", "email", "customer@practicesoftwaretesting.com");
-        userToken = ApiTestSupport.login(base, userEmail,
-                ApiTestSupport.accountPassword("report", "user", userEmail, "welcome01"), "user");
+        adminToken = ApiTestSupport.loginFresh(base,
+                ApiTestSupport.accountSetting("report", "admin", "email", ApiTestSupport.defaultAccountEmail("admin")),
+                ApiTestSupport.accountSetting("report", "admin", "password", ""), "admin");
+        String userEmail = ApiTestSupport.accountSetting("report", "user", "email", ApiTestSupport.defaultAccountEmail("user"));
+        userToken = ApiTestSupport.loginFresh(base, userEmail,
+                ApiTestSupport.accountPassword("report", "user", userEmail, ""), "user");
     }
 
     @Test

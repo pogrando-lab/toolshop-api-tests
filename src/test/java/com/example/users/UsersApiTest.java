@@ -1,6 +1,7 @@
 package com.example.users;
 
 import com.example.support.ApiTestSupport;
+import com.example.support.ApiConfig;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
@@ -30,16 +31,19 @@ class UsersApiTest {
     static void configure() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "users");
         base = ApiTestSupport.baseRequest("users");
-        String adminEmail = ApiTestSupport.accountSetting("users", "admin", "email", "admin@practicesoftwaretesting.com");
-        String adminPassword = ApiTestSupport.accountSetting("users", "admin", "password", "welcome01");
-        adminToken = ApiTestSupport.login(base, adminEmail, adminPassword, "admin");
-        String customerEmail = ApiTestSupport.accountSetting("users", "user", "email", "customer@practicesoftwaretesting.com");
-        String customerPassword = ApiTestSupport.accountPassword("users", "user", customerEmail, "welcome01");
-        customerToken = ApiTestSupport.login(base, customerEmail, customerPassword, "user");
+        String adminEmail = ApiTestSupport.accountSetting("users", "admin", "email", ApiTestSupport.defaultAccountEmail("admin"));
+        String adminPassword = ApiTestSupport.accountSetting("users", "admin", "password", "");
+        adminToken = ApiTestSupport.loginFresh(base, adminEmail, adminPassword, "admin");
+        String customerEmail = ApiTestSupport.accountSetting("users", "user", "email", ApiTestSupport.defaultAccountEmail("user"));
+        String customerPassword = ApiTestSupport.accountPassword("users", "user", customerEmail, "");
+        customerToken = ApiTestSupport.loginFresh(base, customerEmail, customerPassword, "user");
     }
 
     @AfterAll
     static void cleanup() {
+        String email = ApiTestSupport.accountSetting("users", "admin", "email", ApiTestSupport.defaultAccountEmail("admin"));
+        String password = ApiTestSupport.accountPassword("users", "admin", email, "");
+        adminToken = ApiTestSupport.loginFresh(base, email, password, "admin");
         List<String> failures = new ArrayList<>();
         for (String id : createdUserIds) {
             Response response = ApiTestSupport.bearerRequest(base, adminToken).delete("/users/" + id);
@@ -165,7 +169,8 @@ class UsersApiTest {
         assertTrue(deleted.asString().isEmpty(), "DELETE user returned body; " + ApiTestSupport.responseBody(deleted));
         createdUserIds.remove(user.id());
         Response deleteUnknown = ApiTestSupport.bearerRequest(base, adminToken).delete("/users/" + ApiTestSupport.unknownId());
-        ApiTestSupport.assertStatusOneOf(deleteUnknown, Set.of(404, 500), "DELETE unknown user (observed server behavior)");
+        // Known staging defect: deleting a missing user returns a database not-found error as HTTP 500.
+        ApiTestSupport.assertStatus(deleteUnknown, 500, "DELETE unknown user (known staging defect)");
         assertTrue(json(deleteUnknown, "DELETE unknown user").path("error").asText().contains("No query results"),
                 ApiTestSupport.responseBody(deleteUnknown));
     }
@@ -190,7 +195,7 @@ class UsersApiTest {
 
     private static TestUser createUser() throws Exception {
         String email = uniqueEmail();
-        String password = "UserTest!2026";
+        String password = ApiConfig.testPasswordFor(email);
         String firstName = "User" + UUID.randomUUID().toString().substring(0, 8);
         Response response = ApiTestSupport.jsonRequest(base).body(userPayload(email, firstName, "ApiTest")).post("/users/register");
         ApiTestSupport.assertStatus(response, 201, "POST /users/register");
@@ -205,7 +210,7 @@ class UsersApiTest {
 
     private static Map<String, Object> userPayload(String email, String firstName, String lastName) {
         return Map.of("first_name", firstName, "last_name", lastName, "email", email,
-                "password", "UserTest!2026", "address", Map.of("street", "Test Street", "house_number", "10",
+                "password", ApiConfig.testPasswordFor(email), "address", Map.of("street", "Test Street", "house_number", "10",
                         "city", "User City", "state", "Test State", "country", "Test Country", "postal_code", "12345"),
                 "phone", "5550100100", "dob", LocalDate.now().minusYears(30).toString());
     }

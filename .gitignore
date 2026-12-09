@@ -15,6 +15,22 @@ target/
 *.iml
 *.ipr
 
+# Local secrets and generated test artifacts
+*.log
+logs/
+screenshots/
+test-output/
+application-local.*
+application-local.properties
+*.local.properties
+.env
+.env.*
+!.env.example
+surefire-reports/
+failsafe-reports/
+allure-results/
+target/ui-screenshots/
+
 ### Eclipse ###
 .apt_generated
 .classpath

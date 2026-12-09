@@ -1,6 +1,7 @@
 package com.example.totp;
 
 import com.example.support.ApiTestSupport;
+import com.example.support.ApiConfig;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
@@ -35,9 +36,9 @@ class TotpApiTest {
     @AfterAll
     static void cleanupUsers() {
         if (createdUsers.isEmpty()) return;
-        String adminEmail = ApiTestSupport.accountSetting("totp", "admin", "email", "admin@practicesoftwaretesting.com");
-        String adminPassword = ApiTestSupport.accountPassword("totp", "admin", adminEmail, "welcome01");
-        String adminToken = ApiTestSupport.login(base, adminEmail, adminPassword, "admin");
+        String adminEmail = ApiTestSupport.accountSetting("totp", "admin", "email", ApiTestSupport.defaultAccountEmail("admin"));
+        String adminPassword = ApiTestSupport.accountPassword("totp", "admin", adminEmail, "");
+        String adminToken = ApiTestSupport.loginFresh(base, adminEmail, adminPassword, "admin");
         java.util.List<String> errors = new java.util.ArrayList<>();
         for (TestUser created : createdUsers) {
             Response deleted = ApiTestSupport.bearerRequest(base, adminToken).delete("/users/" + created.id());
@@ -124,7 +125,7 @@ class TotpApiTest {
 
     private static TestUser registerAndLogin() {
         String email = "totp." + java.util.UUID.randomUUID() + "@example.com";
-        String password = "T0tp-Test!2026";
+        String password = ApiConfig.testPasswordFor(email);
         Map<String, Object> address = Map.of(
                 "street", "Test Street", "house_number", "1", "city", "Test City",
                 "state", "Test State", "country", "Test Country", "postal_code", "12345");

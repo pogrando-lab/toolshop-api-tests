@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Practice Software Testing UI" parallel="tests" thread-count="2">
+    <listeners>
+        <listener class-name="com.example.support.ui.UiTestNgListener"/>
+    </listeners>
+    <test name="Storefront search and product details">
+        <classes>
+            <class name="com.example.ui.StorefrontTestNg"/>
+        </classes>
+    </test>
+</suite>

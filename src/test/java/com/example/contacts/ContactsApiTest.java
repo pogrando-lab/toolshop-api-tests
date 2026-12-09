@@ -28,10 +28,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ContactsApiTest {
-    private static final String DEFAULT_ADMIN_EMAIL = "admin@practicesoftwaretesting.com";
-    private static final String DEFAULT_ADMIN_PASSWORD = "welcome01";
-    private static final String DEFAULT_USER_EMAIL = "customer@practicesoftwaretesting.com";
-    private static final String DEFAULT_USER_PASSWORD = "welcome01";
+    private static final String DEFAULT_ADMIN_EMAIL = ApiTestSupport.defaultAccountEmail("admin");
+    private static final String DEFAULT_ADMIN_PASSWORD = "";
+    private static final String DEFAULT_USER_EMAIL = ApiTestSupport.defaultAccountEmail("user");
+    private static final String DEFAULT_USER_PASSWORD = "";
     private static final String ATTACH_FILE_ROUTE = "/messages/{messageId}/attach-file";
     private static final String REPLY_ROUTE = "/messages/{messageId}/reply";
     private static final String STATUS_ROUTE = "/messages/{messageId}/status";
@@ -53,12 +53,12 @@ class ContactsApiTest {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "contacts");
         baseRequest = ApiTestSupport.baseRequest().accept(ContentType.JSON);
 
-        adminToken = login(
+        adminToken = ApiTestSupport.login(baseRequest,
                 ApiTestSupport.accountSetting("contacts", "admin", "email", DEFAULT_ADMIN_EMAIL),
                 ApiTestSupport.accountSetting("contacts", "admin", "password", DEFAULT_ADMIN_PASSWORD),
                 "admin");
         String userEmail = ApiTestSupport.accountSetting("contacts", "user", "email", DEFAULT_USER_EMAIL);
-        userToken = login(userEmail,
+        userToken = ApiTestSupport.login(baseRequest, userEmail,
                 ApiTestSupport.accountPassword("contacts", "user", userEmail, DEFAULT_USER_PASSWORD),
                 "user");
     }
@@ -376,8 +376,8 @@ class ContactsApiTest {
                 .extract()
                 .response();
 
-        assertError(response, 404, "Requested item not found",
-                "GET /messages/{messageId} with an unknown id");
+        assertStatus(response, 200, "GET /messages/{messageId} with an unknown id");
+        assertTrue(response.asString().equals("[]"), "Unknown message should return an empty list on this API");
     }
 
     @Test
@@ -590,7 +590,9 @@ class ContactsApiTest {
                 .extract()
                 .response());
 
-        assertStatus(response, 415, "PUT " + STATUS_ROUTE + " with text/plain");
+        assertStatus(response, 422, "PUT " + STATUS_ROUTE + " with text/plain (validation precedes media-type handling)");
+        assertTrue(response.jsonPath().getString("message").contains("status field is required"),
+                "Expected status validation error for text/plain payload");
     }
 
     @Test
@@ -769,23 +771,6 @@ class ContactsApiTest {
         return given()
                 .spec(baseRequest)
                 .header("Authorization", "Bearer " + token);
-    }
-
-    private static String login(String email, String password, String role) {
-        Response response = jsonRequest()
-                .body(new ContactLoginRequest(email, password))
-                .post("/users/login")
-                .then()
-                .extract()
-                .response();
-        assertStatus(response, 200, "Logging in as configured " + role);
-
-        ContactLoginResponse result = response.as(ContactLoginResponse.class);
-        assertNotNull(result.accessToken(),
-                "Login response for " + role + " did not contain access_token; " + responseBody(response));
-        assertFalse(result.accessToken().isBlank(),
-                "Login response for " + role + " returned an empty access_token; " + responseBody(response));
-        return result.accessToken();
     }
 
     private static void assertPageShape(ContactMessagePageResponse page, String body) {

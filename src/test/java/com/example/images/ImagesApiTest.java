@@ -97,7 +97,7 @@ class ImagesApiTest {
                 .extract()
                 .response();
 
-        assertError(response, 404, "Requested item not found", "GET " + UNKNOWN_IMAGES_ROUTE);
+        assertError(response, 404, "Resource not found", "GET " + UNKNOWN_IMAGES_ROUTE);
     }
 
     @Test

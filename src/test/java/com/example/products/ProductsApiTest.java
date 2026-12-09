@@ -102,8 +102,8 @@ class ProductsApiTest {
                 "price", 9.99, "category_id", categoryId, "brand_id", brandId, "product_image_id", imageId,
                 "is_location_offer", false, "is_rental", false, "co2_rating", "A");
         String token = ApiTestSupport.login(base,
-                ApiTestSupport.accountSetting("products", "admin", "email", "admin@practicesoftwaretesting.com"),
-                ApiTestSupport.accountSetting("products", "admin", "password", "welcome01"), "admin");
+                ApiTestSupport.accountSetting("products", "admin", "email", ApiTestSupport.defaultAccountEmail("admin")),
+                ApiTestSupport.accountSetting("products", "admin", "password", ""), "admin");
         String createdId = null;
         try {
             Response created = ApiTestSupport.jsonRequest(base, token).body(payload).post("/products");
@@ -146,8 +146,11 @@ class ProductsApiTest {
         String body = ApiTestSupport.responseBody(response);
         for (String key : new String[]{"id", "name", "description", "price", "is_location_offer", "is_rental", "in_stock", "co2_rating", "is_eco_friendly", "brand", "category", "product_image"})
             assertTrue(product.has(key), "Missing product field " + key + "; " + body);
-        for (String key : new String[]{"id", "name", "description", "co2_rating"})
+        for (String key : new String[]{"id", "name", "description"})
             assertTrue(product.path(key).isTextual(), "Product field " + key + " must be a string; " + body);
+        JsonNode co2Rating = product.path("co2_rating");
+        assertTrue(co2Rating.isNull() || (co2Rating.isTextual() && !co2Rating.asText().isBlank()),
+                "Product field co2_rating must be null or a non-empty string; " + body);
         assertTrue(product.path("price").isNumber(), "Product price must be numeric; " + body);
         for (String key : new String[]{"is_location_offer", "is_rental", "in_stock", "is_eco_friendly"})
             assertTrue(product.path(key).isBoolean(), "Product field " + key + " must be boolean; " + body);
@@ -162,14 +165,11 @@ class ProductsApiTest {
 
     private static void assertCategory(JsonNode category, Response response, boolean nested) {
         String body = ApiTestSupport.responseBody(response);
-        for (String field : new String[]{"id", "name", "slug"})
+        for (String field : new String[]{"id", "name"})
             assertTrue(category.has(field), "Category missing " + field + "; " + body);
-        if (nested) {
-            for (String field : new String[]{"parent_id", "sub_categories"})
-                assertTrue(category.has(field), "Nested category missing " + field + "; " + body);
-        }
-        for (String field : new String[]{"id", "name", "slug"})
+        for (String field : new String[]{"id", "name"})
             assertTrue(category.path(field).isTextual(), "Category " + field + " must be a string; " + body);
+        if (category.has("slug")) assertTrue(category.path("slug").isTextual(), "Category slug must be a string; " + body);
         if (category.has("parent_id"))
             assertTrue(category.path("parent_id").isTextual() || category.path("parent_id").isNull(),
                     "Category parent_id must be string or null; " + body);

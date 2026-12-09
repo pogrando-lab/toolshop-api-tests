@@ -12,6 +12,7 @@ import io.restassured.specification.RequestSpecification;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,10 +36,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InvoicesApiTest {
-    private static final String DEFAULT_USER_EMAIL = "customer@practicesoftwaretesting.com";
-    private static final String DEFAULT_USER_PASSWORD = "welcome01";
-    private static final String DEFAULT_ADMIN_EMAIL = "admin@practicesoftwaretesting.com";
-    private static final String DEFAULT_ADMIN_PASSWORD = "welcome01";
+    private static final String DEFAULT_USER_EMAIL = ApiTestSupport.defaultAccountEmail("user");
+    private static final String DEFAULT_USER_PASSWORD = "";
+    private static final String DEFAULT_ADMIN_EMAIL = ApiTestSupport.defaultAccountEmail("admin");
+    private static final String DEFAULT_ADMIN_PASSWORD = "";
 
     private static final String INVOICES_ROUTE = "/invoices";
     private static final String INVOICE_ROUTE = "/invoices/{invoiceId}";
@@ -61,6 +62,10 @@ class InvoicesApiTest {
     private static RequestSpecification baseRequest;
     private static String userToken;
     private static String adminToken;
+    private static String userEmail;
+    private static String userPassword;
+    private static String adminEmail;
+    private static String adminPassword;
     private static InvoiceResponse sharedInvoice;
     private static boolean invoiceFixtureLoaded;
     private static volatile String cachedProductId;
@@ -72,12 +77,19 @@ class InvoicesApiTest {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "invoices");
         baseRequest = ApiTestSupport.baseRequest().accept(ContentType.JSON);
 
-        String userEmail = ApiTestSupport.accountSetting("invoices", "user", "email", DEFAULT_USER_EMAIL);
-        userToken = ApiTestSupport.login(baseRequest, userEmail,
-                ApiTestSupport.accountPassword("invoices", "user", userEmail, DEFAULT_USER_PASSWORD), "user");
-        adminToken = ApiTestSupport.login(baseRequest,
-                ApiTestSupport.accountSetting("invoices", "admin", "email", DEFAULT_ADMIN_EMAIL),
-                ApiTestSupport.accountSetting("invoices", "admin", "password", DEFAULT_ADMIN_PASSWORD), "admin");
+        userEmail = ApiTestSupport.accountSetting("invoices", "user", "email", DEFAULT_USER_EMAIL);
+        userPassword = ApiTestSupport.accountPassword("invoices", "user", userEmail, DEFAULT_USER_PASSWORD);
+        adminEmail = ApiTestSupport.accountSetting("invoices", "admin", "email", DEFAULT_ADMIN_EMAIL);
+        adminPassword = ApiTestSupport.accountPassword("invoices", "admin", adminEmail, DEFAULT_ADMIN_PASSWORD);
+        userToken = ApiTestSupport.loginFresh(baseRequest, userEmail, userPassword, "user");
+        adminToken = ApiTestSupport.loginFresh(baseRequest, adminEmail, adminPassword, "admin");
+    }
+
+    @BeforeEach
+    void refreshTokens() {
+        // This class can run longer than the staging access-token lifetime.
+        userToken = ApiTestSupport.loginFresh(baseRequest, userEmail, userPassword, "user");
+        adminToken = ApiTestSupport.loginFresh(baseRequest, adminEmail, adminPassword, "admin");
     }
 
     @AfterEach
@@ -585,7 +597,7 @@ class InvoicesApiTest {
         InvoiceResponse invoice = invoiceFixture();
         InvoiceStatusRequest request = new InvoiceStatusRequest(
                 "AWAITING_FULFILLMENT", "Automated status update");
-        withOriginalInvoiceRestored(invoice, () -> {
+        withOriginalInvoiceStatusRestored(invoice, () -> {
             Response response = putInvoiceStatus(userToken, invoice.id(), request);
             assertStatus(response, 200, "PUT " + INVOICE_STATUS_ROUTE);
             assertMutationSuccess(response, "PUT " + INVOICE_STATUS_ROUTE);
@@ -604,7 +616,7 @@ class InvoicesApiTest {
     void updateInvoiceStatusWithoutValidTokenReturns401(String tokenMode) {
         InvoiceResponse invoice = invoiceFixture();
         RequestSpecification request = jsonRequest(tokenMode.equals("missing") ? null : INVALID_TOKEN);
-        Response response = withOriginalInvoiceRestored(invoice, () -> putInvoiceStatus(request, invoice.id(),
+        Response response = withOriginalInvoiceStatusRestored(invoice, () -> putInvoiceStatus(request, invoice.id(),
                 new InvoiceStatusRequest("AWAITING_FULFILLMENT", "Unauthorized update")));
         assertError(response, 401, "Unauthorized",
                 "PUT " + INVOICE_STATUS_ROUTE + " with " + tokenMode + " token");
@@ -621,7 +633,7 @@ class InvoicesApiTest {
     @Test
     void updateInvoiceStatusWithInvalidValueReturns422() {
         InvoiceResponse invoice = invoiceFixture();
-        Response response = withOriginalInvoiceRestored(invoice, () -> putInvoiceStatus(userToken, invoice.id(),
+        Response response = withOriginalInvoiceStatusRestored(invoice, () -> putInvoiceStatus(userToken, invoice.id(),
                 new InvoiceStatusRequest("INVALID_STATUS", "Invalid status")));
         assertStatus(response, 422, "PUT " + INVOICE_STATUS_ROUTE + " with an invalid status");
     }
@@ -629,7 +641,7 @@ class InvoicesApiTest {
     @Test
     void updateInvoiceStatusWithUnsupportedContentTypeReturns422() throws Exception {
         InvoiceResponse invoice = invoiceFixture();
-        Response response = withOriginalInvoiceRestored(invoice, () -> given()
+        Response response = withOriginalInvoiceStatusRestored(invoice, () -> given()
                 .spec(bearerRequest(userToken))
                 .pathParam("invoiceId", invoice.id())
                 .contentType(ContentType.TEXT)
@@ -850,11 +862,25 @@ class InvoicesApiTest {
     }
 
     private Response withOriginalInvoiceRestored(InvoiceResponse invoice, Supplier<Response> request) {
-        try {
-            return request.get();
-        } finally {
+        Response response = request.get();
+        // Validation/auth failures cannot mutate the invoice. Avoid a needless PUT here:
+        // it can itself be rejected by the staging address validator and obscure the
+        // contract being tested. Restore only after a successful mutation.
+        if (response.statusCode() >= 200 && response.statusCode() < 300) {
             restoreInvoice(invoice);
         }
+        return response;
+    }
+
+    private Response withOriginalInvoiceStatusRestored(InvoiceResponse invoice, Supplier<Response> request) {
+        Response response = request.get();
+        if (response.statusCode() >= 200 && response.statusCode() < 300) {
+            Response restoreStatus = putInvoiceStatus(userToken, invoice.id(),
+                    new InvoiceStatusRequest(invoice.status(), invoice.statusMessage()));
+            assertStatus(restoreStatus, 200, "Restoring invoice status with PUT " + INVOICE_STATUS_ROUTE);
+            assertMutationSuccess(restoreStatus, "Restoring invoice status with PUT " + INVOICE_STATUS_ROUTE);
+        }
+        return response;
     }
 
     private void restoreInvoice(InvoiceResponse invoice) {

@@ -7,32 +7,25 @@ import io.restassured.builder.RequestSpecBuilder;
 import io.restassured.config.HttpClientConfig;
 import io.restassured.config.ObjectMapperConfig;
 import io.restassured.config.RestAssuredConfig;
-import io.restassured.filter.log.ErrorLoggingFilter;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 
 import java.util.Collection;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static io.restassured.config.LogConfig.logConfig;
 
 public final class ApiTestSupport {
-    private static final String DEFAULT_BASE_URI = "https://api.practicesoftwaretesting.com";
-    private static final String CUSTOMER_THREE_EMAIL = "customer3@practicesoftwaretesting.com";
-    private static final String CUSTOMER_THREE_PASSWORD = "pass123";
     private static final int DEFAULT_CONNECT_TIMEOUT_MILLIS = 10_000;
     private static final int DEFAULT_READ_TIMEOUT_MILLIS = 20_000;
     private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
-    private static final Map<LoginKey, String> LOGIN_TOKENS = new ConcurrentHashMap<>();
 
     private ApiTestSupport() {
     }
 
     public static RestAssuredConfig restAssuredConfig(ObjectMapper mapper, String module) {
-        int connectTimeout = timeout(module, "connect", DEFAULT_CONNECT_TIMEOUT_MILLIS);
-        int readTimeout = timeout(module, "read", DEFAULT_READ_TIMEOUT_MILLIS);
+        int connectTimeout = ApiConfig.timeout(module, "connect", DEFAULT_CONNECT_TIMEOUT_MILLIS);
+        int readTimeout = ApiConfig.timeout(module, "read", DEFAULT_READ_TIMEOUT_MILLIS);
 
         return RestAssured.config()
                 .objectMapperConfig(new ObjectMapperConfig().jackson2ObjectMapperFactory(
@@ -49,21 +42,14 @@ public final class ApiTestSupport {
     }
 
     public static RequestSpecification baseRequest(String module) {
-        return new RequestSpecBuilder()
-                .setBaseUri(baseUri(module))
-                .addFilter(new ErrorLoggingFilter())
-                .build();
+        String uri = baseUri(module);
+        RequestSpecification request = new RequestSpecBuilder().setBaseUri(uri).build();
+        ApiConfig.register(request, uri);
+        return request;
     }
 
     public static String baseUri(String module) {
-        String baseUri = setting("api.baseUri", "API_BASE_URI", DEFAULT_BASE_URI);
-        if (module != null) {
-            String moduleBaseUri = setting(module + ".baseUri", envName(module, "BASE_URI"), "");
-            if (!moduleBaseUri.isBlank()) {
-                baseUri = moduleBaseUri;
-            }
-        }
-        return baseUri;
+        return ApiConfig.baseUri(module);
     }
 
     public static RequestSpecification jsonRequest(RequestSpecification baseRequest) {
@@ -75,22 +61,11 @@ public final class ApiTestSupport {
     }
 
     public static RequestSpecification jsonRequest(RequestSpecification baseRequest, String token) {
-        RequestSpecification request = request(baseRequest)
-                .contentType(ContentType.JSON)
-                .accept(ContentType.JSON);
-        if (token != null) {
-            request.header("Authorization", "Bearer " + token);
-        }
-        return request;
+        return ApiClient.json(baseRequest, token);
     }
 
     public static RequestSpecification bearerRequest(RequestSpecification baseRequest, String token) {
-        if (token == null || token.isBlank()) {
-            throw new IllegalArgumentException("Bearer token must not be blank");
-        }
-        return io.restassured.RestAssured.given()
-                .spec(baseRequest)
-                .header("Authorization", "Bearer " + token);
+        return ApiClient.bearer(baseRequest, token);
     }
 
     public static String login(
@@ -99,22 +74,19 @@ public final class ApiTestSupport {
             String password,
             String role
     ) {
-        LoginKey key = new LoginKey(baseRequest, role, email);
-        return LOGIN_TOKENS.computeIfAbsent(key, ignored -> {
-            Response response = jsonRequest(baseRequest)
-                    .body(Map.of("email", email, "password", password))
-                    .post("/users/login")
-                    .then()
-                    .extract()
-                    .response();
-            assertStatus(response, 200, "POST /users/login as " + role);
-            String token = response.jsonPath().getString("access_token");
-            if (token == null || token.isBlank()) {
-                throw new AssertionError("POST /users/login as " + role
-                        + " returned no access_token; " + responseBody(response));
-            }
-            return token;
-        });
+        return AuthTokenManager.login(baseRequest, email, password, role);
+    }
+
+    /** Logs in without reusing a cached token, for long-running suites and cleanup. */
+    public static String loginFresh(
+            RequestSpecification baseRequest,
+            String email,
+            String password,
+            String role
+    ) {
+        // Retained for source compatibility. The manager returns a cached token while
+        // it is safely before expiry and performs a new login only after expiry.
+        return AuthTokenManager.login(baseRequest, email, password, role);
     }
 
     public static String accountSetting(
@@ -123,11 +95,7 @@ public final class ApiTestSupport {
             String field,
             String defaultValue
     ) {
-        String global = setting(
-                "api." + role + "." + field,
-                envName("API", role, field),
-                defaultValue);
-        return setting(module + "." + role + "." + field, envName(module, role, field), global);
+        return ApiConfig.accountSetting(module, role, field, defaultValue);
     }
 
     public static String accountPassword(
@@ -136,32 +104,20 @@ public final class ApiTestSupport {
             String email,
             String defaultPassword
     ) {
-        String fallback = "user".equals(role) && CUSTOMER_THREE_EMAIL.equalsIgnoreCase(email)
-                ? CUSTOMER_THREE_PASSWORD
-                : defaultPassword;
-        return accountSetting(module, role, "password", fallback);
+        return accountSetting(module, role, "password", defaultPassword);
     }
 
     public static String setting(String property, String environmentVariable, String defaultValue) {
-        String fromProperty = System.getProperty(property);
-        if (fromProperty != null && !fromProperty.isBlank()) {
-            return fromProperty;
-        }
-        String fromEnvironment = System.getenv(environmentVariable);
-        return fromEnvironment == null || fromEnvironment.isBlank() ? defaultValue : fromEnvironment;
+        return ApiConfig.setting(property, environmentVariable, defaultValue);
     }
 
     public static void assertStatus(Response response, int expectedStatus, String description) {
-        if (response.statusCode() != expectedStatus) {
-            throw new AssertionError(description + " expected HTTP " + expectedStatus + " but got HTTP "
-                    + response.statusCode() + "; " + responseBody(response));
-        }
+        ApiAssertions.status(response, expectedStatus, description);
     }
 
     public static void assertStatus(int actualStatus, int expectedStatus, String responseBody, String description) {
         if (actualStatus != expectedStatus) {
-            throw new AssertionError(description + " expected HTTP " + expectedStatus + " but got HTTP "
-                    + actualStatus + "; response body: " + responseBody);
+            throw new AssertionError(description + " expected HTTP " + expectedStatus + " but got HTTP " + actualStatus + "; response body omitted");
         }
     }
 
@@ -172,8 +128,7 @@ public final class ApiTestSupport {
             String description
     ) {
         if (!expectedStatuses.contains(actualStatus)) {
-            throw new AssertionError(description + " expected one of " + expectedStatuses
-                    + " but got HTTP " + actualStatus + "; response body: " + responseBody);
+            throw new AssertionError(description + " expected one of " + expectedStatuses + " but got HTTP " + actualStatus + "; response body omitted");
         }
     }
 
@@ -182,10 +137,7 @@ public final class ApiTestSupport {
             Collection<Integer> expectedStatuses,
             String description
     ) {
-        if (!expectedStatuses.contains(response.statusCode())) {
-            throw new AssertionError(description + " expected one of " + expectedStatuses
-                    + " but got HTTP " + response.statusCode() + "; " + responseBody(response));
-        }
+        ApiAssertions.statusIn(response, expectedStatuses, description);
     }
 
     public static void assertError(
@@ -194,56 +146,20 @@ public final class ApiTestSupport {
             String expectedMessage,
             String description
     ) {
-        assertStatus(response, expectedStatus, description);
-        JsonNode body;
-        try {
-            body = JSON_MAPPER.readTree(response.asString());
-        } catch (Exception exception) {
-            throw new AssertionError(description + " returned a non-JSON error; " + responseBody(response),
-                    exception);
-        }
-        JsonNode message = body == null ? null : body.get("message");
-        if (message == null || !expectedMessage.equals(message.asText())) {
-            throw new AssertionError(description + " expected message \"" + expectedMessage
-                    + "\"; " + responseBody(response));
-        }
+        ApiAssertions.error(response, expectedStatus, expectedMessage, description);
     }
 
     public static String responseBody(Response response) {
-        return "HTTP " + response.statusCode() + "; response body: " + response.asString();
+        return ApiAssertions.summary(response);
     }
 
     public static String responseBody(int statusCode, String body) {
-        return "HTTP " + statusCode + "; response body: " + body;
+        return "HTTP " + statusCode + "; response body omitted";
     }
 
     public static String unknownId() {
         return "missing-" + java.util.UUID.randomUUID();
     }
 
-    private static int timeout(String module, String direction, int defaultValue) {
-        String property = module + "." + direction + ".timeout.ms";
-        String environmentVariable = envName(module, direction, "TIMEOUT_MS");
-        String global = setting(
-                "api." + direction + ".timeout.ms",
-                envName("API", direction, "TIMEOUT_MS"),
-                Integer.toString(defaultValue));
-        String value = setting(property, environmentVariable, global);
-        try {
-            int parsed = Integer.parseInt(value);
-            if (parsed > 0) {
-                return parsed;
-            }
-        } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException(property + " must be a positive integer, got: " + value, exception);
-        }
-        throw new IllegalArgumentException(property + " must be greater than zero, got: " + value);
-    }
-
-    private static String envName(String... parts) {
-        return String.join("_", parts).replace('.', '_').toUpperCase();
-    }
-
-    private record LoginKey(RequestSpecification request, String role, String email) {
-    }
+    public static String defaultAccountEmail(String role) { return ApiConfig.defaultAccountEmail(role); }
 }
