@@ -1,0 +1,129 @@
+name: API and UI tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    name: API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      API_BASE_URI: https://api.practicesoftwaretesting.com
+      API_ADMIN_EMAIL: admin@practicesoftwaretesting.com
+      API_ADMIN_PASSWORD: welcome01
+      API_USER_EMAIL: customer@practicesoftwaretesting.com
+      API_USER_PASSWORD: welcome01
+      API_USER_FALLBACK_EMAIL: customer2@practicesoftwaretesting.com
+      API_USER_FALLBACK_PASSWORD: welcome01
+      API_USER_FALLBACK2_EMAIL: customer3@practicesoftwaretesting.com
+      API_USER_FALLBACK2_PASSWORD: pass123
+      PRODUCTS_ALLOW_PERSISTENT_WRITES: "false"
+      PRODUCT_SPEC_ALLOW_PERSISTENT_WRITES: "false"
+      INVOICES_ALLOW_PERSISTENT_WRITES: "false"
+      CONTACTS_ALLOW_PERSISTENT_WRITES: "false"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Run API tests
+        run: mvn -B -Papi test
+
+      - name: Upload API reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-reports
+          if-no-files-found: ignore
+          path: |
+            target/surefire-reports/**
+            target/site/**
+
+  ui-junit-tests:
+    name: UI tests (JUnit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      UI_BASE_URL: https://practicesoftwaretesting.com
+      UI_BROWSER: chrome
+      UI_HEADLESS: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Set up Chrome
+        uses: browser-actions/setup-chrome@v2
+
+      - name: Run JUnit UI test
+        run: mvn -B -Pui test
+
+      - name: Upload JUnit UI reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-junit-reports
+          if-no-files-found: ignore
+          path: |
+            target/surefire-reports/**
+            artifacts/**
+            test-output/**
+
+  ui-testng-tests:
+    name: UI tests (TestNG)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      UI_BASE_URL: https://practicesoftwaretesting.com
+      UI_BROWSER: chrome
+      UI_HEADLESS: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Set up Chrome
+        uses: browser-actions/setup-chrome@v2
+
+      - name: Run TestNG UI test
+        run: mvn -B -Pui-testng test
+
+      - name: Upload TestNG UI reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-testng-reports
+          if-no-files-found: ignore
+          path: |
+            target/surefire-reports/**
+            artifacts/**
+            test-output/**
