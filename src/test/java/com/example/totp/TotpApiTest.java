@@ -2,6 +2,7 @@ package com.example.totp;
 
 import com.example.support.ApiTestSupport;
 import com.example.support.ApiConfig;
+import com.example.support.TotpGenerator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
@@ -108,7 +109,7 @@ class TotpApiTest {
         JsonNode setupBody = json(setup, "POST /totp/setup for activation");
         assertString(setupBody, "secret", setup);
         assertString(setupBody, "qrCodeUrl", setup);
-        String code = generateTotp(setupBody.path("secret").asText(), System.currentTimeMillis() / 30_000L);
+        String code = TotpGenerator.generate(setupBody.path("secret").asText(), System.currentTimeMillis() / 30_000L);
         Response verify = ApiTestSupport.jsonRequest(base, isolated.token())
                 .body(Map.of("access_token", isolated.token(), "totp", code)).post("/totp/verify");
         ApiTestSupport.assertStatus(verify, 200, "POST /totp/verify generated TOTP");
@@ -143,32 +144,6 @@ class TotpApiTest {
     }
 
     private record TestUser(String id, String email, String token) {}
-
-    private static String generateTotp(String secret, long step) throws Exception {
-        String normalized = secret.toUpperCase().replaceAll("[^A-Z2-7]", "");
-        java.io.ByteArrayOutputStream decoded = new java.io.ByteArrayOutputStream();
-        int buffer = 0;
-        int bits = 0;
-        for (char character : normalized.toCharArray()) {
-            int value = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(character);
-            if (value < 0) throw new IllegalArgumentException("Invalid Base32 TOTP secret");
-            buffer = (buffer << 5) | value;
-            bits += 5;
-            if (bits >= 8) {
-                decoded.write((buffer >> (bits - 8)) & 0xff);
-                bits -= 8;
-            }
-        }
-        byte[] key = decoded.toByteArray();
-        byte[] counter = java.nio.ByteBuffer.allocate(Long.BYTES).putLong(step).array();
-        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA1");
-        mac.init(new javax.crypto.spec.SecretKeySpec(key, "HmacSHA1"));
-        byte[] hash = mac.doFinal(counter);
-        int offset = hash[hash.length - 1] & 0x0f;
-        int binary = ((hash[offset] & 0x7f) << 24) | ((hash[offset + 1] & 0xff) << 16)
-                | ((hash[offset + 2] & 0xff) << 8) | (hash[offset + 3] & 0xff);
-        return String.format("%06d", binary % 1_000_000);
-    }
 
     private static JsonNode json(Response response, String description) throws Exception {
         try {

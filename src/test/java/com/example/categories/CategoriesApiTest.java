@@ -1,7 +1,6 @@
 package com.example.categories;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -59,20 +58,7 @@ class CategoriesApiTest {
 
         String email = ApiTestSupport.accountSetting("categories", "admin", "email", DEFAULT_ADMIN_EMAIL);
         String password = ApiTestSupport.accountSetting("categories", "admin", "password", DEFAULT_ADMIN_PASSWORD);
-        Response loginResponse = given()
-                .spec(baseRequest)
-                .body(new LoginRequest(email, password))
-                .post("/users/login")
-                .then()
-                .extract()
-                .response();
-        assertStatus(loginResponse, 200, "POST /users/login for Categories tests");
-
-        adminToken = loginResponse.jsonPath().getString("access_token");
-        assertNotNull(adminToken, "Login response did not contain access_token; HTTP "
-                + loginResponse.statusCode() + "; response body: " + loginResponse.asString());
-        assertFalse(adminToken.isBlank(), "Login response returned an empty access_token; HTTP "
-                + loginResponse.statusCode() + "; response body: " + loginResponse.asString());
+        adminToken = ApiTestSupport.login(baseRequest, email, password, "admin");
     }
 
     @AfterEach
@@ -940,9 +926,5 @@ class CategoriesApiTest {
         assertEquals(expectedStatus, response.statusCode(),
                 description + " expected " + expectedStatus + ", got " + response.statusCode()
                         + "; response body: " + response.asString());
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record LoginRequest(String email, String password) {
     }
 }

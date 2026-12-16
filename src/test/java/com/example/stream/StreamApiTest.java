@@ -1,6 +1,8 @@
 package com.example.stream;
 
 import com.example.support.ApiTestSupport;
+import com.example.support.SseFrame;
+import com.example.support.SseParser;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeAll;
@@ -37,14 +39,14 @@ class StreamApiTest {
         assertStatus(response, 200, "basic sales stream");
         assertTrue(response.headers().firstValue("Content-Type").orElse("").contains("text/event-stream"),
                 "Unexpected Content-Type; " + diagnostic(response));
-        List<Frame> frames = parse(response.body());
+        List<SseFrame> frames = SseParser.parse(response.body());
         assertStream(frames, 3, false);
     }
 
     @Test
     void seedProducesRepeatableSales() throws Exception {
-        List<Frame> first = parse(request("limit=3&interval=100&seed=12345", null).body());
-        List<Frame> second = parse(request("limit=3&interval=100&seed=12345", null).body());
+        List<SseFrame> first = SseParser.parse(request("limit=3&interval=100&seed=12345", null).body());
+        List<SseFrame> second = SseParser.parse(request("limit=3&interval=100&seed=12345", null).body());
         List<String> firstSales = salesSignature(first);
         List<String> secondSales = salesSignature(second);
         assertFalse(firstSales.isEmpty(), "Seeded stream emitted no sales");
@@ -55,9 +57,9 @@ class StreamApiTest {
     void resumesSaleIdsAfterLastEventId() throws Exception {
         HttpResponse<String> response = request("limit=2&interval=100&seed=42", "10");
         assertStatus(response, 200, "resumed sales stream");
-        List<Frame> frames = parse(response.body());
+        List<SseFrame> frames = SseParser.parse(response.body());
         assertStream(frames, 2, true);
-        for (Frame frame : frames) {
+        for (SseFrame frame : frames) {
             if ("sale".equals(frame.event())) assertTrue(Long.parseLong(frame.id()) > 10, "Sale id did not resume after 10; " + diagnostic(response));
         }
     }
@@ -66,7 +68,7 @@ class StreamApiTest {
     void acceptsMinimumLimitAndInterval() throws Exception {
         HttpResponse<String> response = request("limit=1&interval=100&seed=1", null);
         assertStatus(response, 200, "minimum limit and interval");
-        assertStream(parse(response.body()), 1, false);
+        assertStream(SseParser.parse(response.body()), 1, false);
     }
 
     @Test
@@ -77,7 +79,7 @@ class StreamApiTest {
             if (response.statusCode() == 200) {
                 assertTrue(response.headers().firstValue("Content-Type").orElse("").contains("text/event-stream"),
                         "200 response was not SSE; " + diagnostic(response));
-                List<Frame> frames = parse(response.body());
+                List<SseFrame> frames = SseParser.parse(response.body());
                 int effectiveLimit = query.startsWith("limit=51") ? 50 : query.startsWith("limit=1") ? 1 : 5;
                 assertStream(frames, effectiveLimit, false);
             } else {
@@ -100,7 +102,7 @@ class StreamApiTest {
         return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    private static void assertStream(List<Frame> frames, int limit, boolean resumed) throws Exception {
+    private static void assertStream(List<SseFrame> frames, int limit, boolean resumed) throws Exception {
         assertFalse(frames.isEmpty(), "SSE response had no frames");
         assertEquals("open", frames.get(0).event(), "First SSE event must be open");
         assertEquals("end", frames.get(frames.size() - 1).event(), "Last SSE event must be end");
@@ -111,11 +113,11 @@ class StreamApiTest {
         assertTrue(endData.path("count").isIntegralNumber(), "end.count must be an integer: " + frames.get(frames.size() - 1).data());
         assertTrue(isNumeric(endData.path("total_amount")), "end.total_amount must be numeric: " + frames.get(frames.size() - 1).data());
         assertTrue(endData.path("sold_out").isIntegralNumber(), "end.sold_out must be an integer: " + frames.get(frames.size() - 1).data());
-        List<Frame> sales = frames.stream().filter(frame -> "sale".equals(frame.event())).toList();
+        List<SseFrame> sales = frames.stream().filter(frame -> "sale".equals(frame.event())).toList();
         assertTrue(sales.size() <= limit, "Sale count exceeds limit=" + limit);
         long previousId = resumed ? 10 : -1;
         Map<String, Integer> remainingByProduct = new HashMap<>();
-        for (Frame sale : sales) {
+        for (SseFrame sale : sales) {
             assertNotNull(sale.id(), "Sale event has no SSE id");
             long id = Long.parseLong(sale.id());
             assertTrue(id > previousId, "Sale ids are not increasing");
@@ -138,15 +140,15 @@ class StreamApiTest {
             if (previousRemaining != null) assertTrue(remaining < previousRemaining, "Stock did not decrease for " + productId);
             if (remaining == 0) assertTrue(data.path("sold_out").asBoolean(), "Zero stock must be sold_out: " + sale.data());
         }
-        for (Frame frame : frames) {
+        for (SseFrame frame : frames) {
             assertTrue(Set.of("open", "sale", "heartbeat", "sold-out", "end").contains(frame.event()), "Unexpected event name: " + frame.event());
             if ("heartbeat".equals(frame.event())) assertFalse(frame.data().isBlank(), "Heartbeat had empty payload");
         }
     }
 
-    private static List<String> salesSignature(List<Frame> frames) throws Exception {
+    private static List<String> salesSignature(List<SseFrame> frames) throws Exception {
         List<String> result = new ArrayList<>();
-        for (Frame frame : frames) if ("sale".equals(frame.event())) {
+        for (SseFrame frame : frames) if ("sale".equals(frame.event())) {
             JsonNode data = MAPPER.readTree(frame.data());
             result.add(data.path("product_id").asText() + ":" + data.path("quantity").asInt());
         }
@@ -157,33 +159,6 @@ class StreamApiTest {
         return node.isNumber() || (node.isTextual() && node.asText().matches("-?\\d+(\\.\\d+)?"));
     }
 
-    private static List<Frame> parse(String body) {
-        List<Frame> frames = new ArrayList<>();
-        String event = "message", id = null;
-        StringBuilder data = new StringBuilder();
-        boolean frameStarted = false;
-        for (String line : body.split("\\r?\\n", -1)) {
-            if (line.isEmpty()) {
-                if (frameStarted) frames.add(new Frame(event, id, data.toString()));
-                event = "message"; id = null; data.setLength(0);
-                frameStarted = false;
-            } else if (line.startsWith(":")) {
-                continue;
-            } else {
-                int colon = line.indexOf(':');
-                String field = colon < 0 ? line : line.substring(0, colon);
-                String value = colon < 0 ? "" : line.substring(colon + 1).replaceFirst("^ ", "");
-                switch (field) {
-                    case "event" -> { event = value; frameStarted = true; }
-                    case "id" -> { id = value; frameStarted = true; }
-                    case "data" -> { if (!data.isEmpty()) data.append('\n'); data.append(value); frameStarted = true; }
-                    default -> { }
-                }
-            }
-        }
-        return frames;
-    }
-
     private static void assertStatus(HttpResponse<String> response, int expected, String description) {
         ApiTestSupport.assertStatus(response.statusCode(), expected, response.body(), description);
     }
@@ -191,6 +166,4 @@ class StreamApiTest {
     private static String diagnostic(HttpResponse<String> response) {
         return ApiTestSupport.responseBody(response.statusCode(), response.body());
     }
-
-    private record Frame(String event, String id, String data) { }
 }

@@ -1,8 +1,6 @@
 package com.example.brands;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
@@ -54,17 +52,7 @@ class BrandsApiTest {
         String email = ApiTestSupport.accountSetting("brands", "admin", "email", DEFAULT_ADMIN_EMAIL);
         String password = ApiTestSupport.accountSetting("brands", "admin", "password", DEFAULT_ADMIN_PASSWORD);
 
-        adminToken = given()
-                .spec(baseRequest)
-                .body(new LoginRequest(email, password))
-                .post("/users/login")
-                .then()
-                .statusCode(200)
-                .extract()
-                .path("access_token");
-
-        assertNotNull(adminToken, "Login response did not contain access_token");
-        assertFalse(adminToken.isBlank(), "Login response returned an empty access_token");
+        adminToken = ApiTestSupport.login(baseRequest, email, password, "admin");
     }
 
     @AfterEach
@@ -458,7 +446,7 @@ class BrandsApiTest {
     private static Response searchBrandsByBody(String query) {
         return given()
                 .spec(baseRequest)
-                .body(new SearchRequest(query))
+                .body(new BrandSearchRequest(query))
                 .request("QUERY", "/brands/search")
                 .then()
                 .extract()
@@ -545,38 +533,5 @@ class BrandsApiTest {
 
     private static String uniqueName() {
         return uniqueBrand().getName();
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private static class LoginRequest {
-        private final String email;
-        private final String password;
-
-        private LoginRequest(String email, String password) {
-            this.email = email;
-            this.password = password;
-        }
-
-        public String getEmail() {
-            return email;
-        }
-
-        public String getPassword() {
-            return password;
-        }
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private static class SearchRequest {
-        private final String q;
-
-        private SearchRequest(String q) {
-            this.q = q;
-        }
-
-        @JsonProperty("q")
-        public String getQ() {
-            return q;
-        }
     }
 }

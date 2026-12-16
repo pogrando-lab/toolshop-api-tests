@@ -39,6 +39,8 @@
 
 После добавления TestNG suite: `mvn -Pui-testng test` — 1 запуск, 1 passed, 0 failed, 0 errors, 0 skipped. JUnit API/UI provider при этом остаётся отдельным стандартным запуском Maven.
 
+После выделения каркаса фреймворка и ресурсов в `src/main` (`src/main/java` и `src/main/resources`) и оставления в `src/test/java` только тестовых классов выполнены `mvn clean test-compile`, точечный прогон `mvn "-Dtest=CategoryResponseDeserializationTest,StreamApiTest,TotpApiTest" test` (12 запусков: 12 passed, 0 failed, 0 errors, 0 skipped) и `mvn -Pui-testng test` (1 запуск: 1 passed, 0 failed, 0 errors, 0 skipped). Полный `mvn test` после этих изменений не перезапускался.
+
 | ID | Сценарий | Предусловия | Шаги | Ожидаемый результат | Фактический результат | Расхождение / баг |
 |---|---|---|---|---|---|---|
 | BR-001 | Список брендов | API доступно | `GET /brands` | `200`, список непустой; у каждого элемента заполнены `id`, `name`, `slug` | Проверка прошла | Нет |
@@ -387,7 +389,7 @@ Swagger v5 подтверждает два авторизованных марш
 
 # Storefront UI — тест-кейсы
 
-UI-набор использует Selenium WebDriver, отдельный браузерный драйвер на поток и Page Object страницы. Сценарий доступен как JUnit 5 тест и как TestNG тест, подключённый через корневой `testng.xml`. TestNG listener сохраняет скриншот при падении в `target/ui-screenshots/`; каталог исключён из Git.
+UI-набор использует Selenium WebDriver, отдельный браузерный драйвер на поток и Page Object страницы. Сценарий доступен как JUnit 5 тест и как TestNG тест, подключённый через корневой `testng.xml`. TestNG listener (`UiTestNgListener`) и JUnit-расширения (`UiTestExtension`, `FailureScreenshotExtension`) при падении сохраняют скриншот или PNG-карточку ошибки в `artifacts/failure-screenshots/` (каталог настраивается через `failure.screenshots.dir` и исключён из Git).
 
 | ID | Сценарий | Ожидаемый результат | Фактический результат |
 |---|---|---|---|
@@ -399,10 +401,10 @@ UI-набор использует Selenium WebDriver, отдельный бра
 
 | № | Требование | Реализация в проекте |
 |---:|---|---|
-| 1 | Добавить UI-тесты к существующим API-тестам того же сайта | `src/test/java/com/example/ui`, `src/test/java/com/example/pages`; API-модули перечислены в таблице покрытия выше |
-| 2 | Организовать тестовый фреймворк по ответственности | API tests и DTO сгруппированы по предметным областям; общие API helpers находятся в `support`, UI pages в `pages`, драйвер и фабрики в `support/ui` |
+| 1 | Добавить UI-тесты к существующим API-тестам того же сайта | `src/test/java/com/example/ui` (тесты), `src/main/java/com/example/pages` (Page Object); API-тесты и DTO перечислены в таблице покрытия выше |
+| 2 | Организовать тестовый фреймворк по ответственности | В `src/test/java` оставлены только тестовые классы; в `src/main/java` вынесены DTO по доменам, UI pages (`pages`), API helpers и утилиты (`support`, включая `AuthTokenManager`, `SseParser`, `TotpGenerator`), драйвер и фабрики (`support/ui`); в `src/main/resources` — `junit-platform.properties` и `META-INF/services` |
 | 3 | Применить Page Object | `BasePage`, `HomePage`, `CatalogPage`, `ProductPage`; тесты вызывают действия страниц и проверяют результат |
 | 4 | Управлять WebDriver через Singleton и Factory | `DriverManager` — Singleton с `ThreadLocal<WebDriver>`; `WebDriverFactory` создаёт браузер; `BrowserOptionsFactory` формирует опции |
-| 5 | Добавить логирование и скриншоты при падении | `UiLog`; JUnit `UiTestExtension` и TestNG `UiTestNgListener` сохраняют скриншот в игнорируемый `target/ui-screenshots` |
+| 5 | Добавить логирование и скриншоты при падении | `UiLog`; JUnit `UiTestExtension` / `FailureScreenshotExtension` и TestNG `UiTestNgListener` сохраняют скриншот или диагностическую карточку в игнорируемый `artifacts/failure-screenshots` |
 | 6 | Сохранить TestNG XML для финального проекта | Корневой `testng.xml` запускается Maven-профилем `ui-testng`; API JUnit 5 набор сохранён и запускается отдельно |
 | 7 | Вынести параметры запуска и защитить секреты/артефакты | Настройки URL, таймаутов и учётных данных вынесены в properties/env конфигурацию; локальный конфиг и `.env` исключены через `.gitignore`, пример содержит пустые значения. `.gitignore` также исключает сборочные/тестовые артефакты, логи и скриншоты, чтобы секреты и результаты запусков не попадали в Git |

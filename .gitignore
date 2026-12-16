@@ -19,6 +19,8 @@ target/
 *.log
 logs/
 screenshots/
+artifacts/
+artifacts/failure-screenshots/
 test-output/
 application-local.*
 application-local.properties

@@ -1,7 +1,6 @@
 package com.example.carts;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.support.ApiTestSupport;
@@ -52,20 +51,7 @@ class CartsApiTest {
 
         String email = ApiTestSupport.accountSetting("carts", "admin", "email", DEFAULT_ADMIN_EMAIL);
         String password = ApiTestSupport.accountSetting("carts", "admin", "password", DEFAULT_ADMIN_PASSWORD);
-        Response loginResponse = given()
-                .spec(baseRequest)
-                .body(new LoginRequest(email, password))
-                .post("/users/login")
-                .then()
-                .extract()
-                .response();
-        assertStatus(loginResponse, 200, "POST /users/login for Carts tests");
-
-        adminToken = loginResponse.jsonPath().getString("access_token");
-        assertNotNull(adminToken, "Login response did not contain access_token; HTTP "
-                + loginResponse.statusCode() + "; response body: " + loginResponse.asString());
-        assertFalse(adminToken.isBlank(), "Login response returned an empty access_token; HTTP "
-                + loginResponse.statusCode() + "; response body: " + loginResponse.asString());
+        adminToken = ApiTestSupport.login(baseRequest, email, password, "admin");
     }
 
     @AfterEach
@@ -600,24 +586,5 @@ class CartsApiTest {
                 ).contains(message),
                 requestDescription + " returned unexpected 404 message: " + message
                         + "; response body: " + response.asString());
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private static class LoginRequest {
-        private final String email;
-        private final String password;
-
-        private LoginRequest(String email, String password) {
-            this.email = email;
-            this.password = password;
-        }
-
-        public String getEmail() {
-            return email;
-        }
-
-        public String getPassword() {
-            return password;
-        }
     }
 }
