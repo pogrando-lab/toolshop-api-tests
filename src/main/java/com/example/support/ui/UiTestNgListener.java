@@ -23,6 +23,11 @@ public final class UiTestNgListener implements ITestListener, IConfigurationList
     }
 
     @Override
+    public void onConfigurationSkip(ITestResult result) {
+        drivers.close();
+    }
+
+    @Override
     public void onTestSuccess(ITestResult result) {
         drivers.close();
     }
@@ -34,21 +39,23 @@ public final class UiTestNgListener implements ITestListener, IConfigurationList
 
     private void captureAndClose(ITestResult result) {
         try {
-            if (result.getThrowable() instanceof SkipException) {
-                return;
-            }
-            synchronized (result) {
-                if (Boolean.TRUE.equals(result.getAttribute(CAPTURED_ATTR))) {
-                    return;
+            if (!(result.getThrowable() instanceof SkipException)) {
+                boolean alreadyCaptured;
+                synchronized (result) {
+                    alreadyCaptured = Boolean.TRUE.equals(result.getAttribute(CAPTURED_ATTR));
+                    if (!alreadyCaptured) {
+                        result.setAttribute(CAPTURED_ATTR, Boolean.TRUE);
+                    }
                 }
-                result.setAttribute(CAPTURED_ATTR, Boolean.TRUE);
-            }
-            String fqClass = result.getTestClass() != null ? result.getTestClass().getName() : "UnknownClass";
-            String simpleClass = fqClass.contains(".") ? fqClass.substring(fqClass.lastIndexOf('.') + 1) : fqClass;
-            String method = result.getMethod() != null ? result.getMethod().getMethodName() : "unknownMethod";
+                if (!alreadyCaptured) {
+                    String fqClass = result.getTestClass() != null ? result.getTestClass().getName() : "UnknownClass";
+                    String simpleClass = fqClass.contains(".") ? fqClass.substring(fqClass.lastIndexOf('.') + 1) : fqClass;
+                    String method = result.getMethod() != null ? result.getMethod().getMethodName() : "unknownMethod";
 
-            WebDriver driver = drivers.hasDriver() ? drivers.get() : null;
-            FailureScreenshots.captureBrowser(simpleClass + "-" + method, driver);
+                    WebDriver driver = drivers.hasDriver() ? drivers.get() : null;
+                    FailureScreenshots.captureBrowser(simpleClass + "-" + method, driver);
+                }
+            }
         } catch (Exception error) {
             UiLog.warn("TestNG screenshot capture failed: " + error.getClass().getSimpleName());
         } finally {

@@ -43,7 +43,8 @@ public final class AuthTokenManager {
         String token = result.response.jsonPath().getString("access_token");
         if (token == null || token.isBlank()) {
             invalidate(baseUri, role, email);
-            throw new AssertionError("Login succeeded for role '" + role + "' but access_token was missing; response body omitted");
+            throw new AssertionError("Login succeeded for role '" + role + "' but access_token was missing; "
+                    + ApiAssertions.summary(result.response));
         }
         CachedToken cached = new CachedToken(token, tokenExpiry(result.response, token));
         TOKENS.put(key, cached);
