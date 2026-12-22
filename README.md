@@ -43,3 +43,12 @@ mvn -Papi test -Dtest=CategoryResponseDeserializationTest
 - `src/main/java/com/example/*/` — POJO-модели запросов и ответов по доменам API.
 - `src/test/java/com/example/` — API-тесты (REST Assured / `HttpClient` для SSE) и UI-тест (`StorefrontTestNg`).
 - `testng.xml` — конфигурация TestNG suite.
+
+## Известные проблемы внешнего стенда (`api.practicesoftwaretesting.com`)
+Наблюдаются при реальном прогоне и не являются регрессией тестов:
+- `GET /reports/customers-by-country`: в массиве ответа встречается запись с `"country": null`.
+- `GET /reports/total-sales-of-years?years=abc`: возвращает HTML `500 Server Error` вместо `400`/`422`.
+- `GET /invoices/guest`: возвращает `404 {"message":"Requested item not found"}` вместо `405`.
+- `GET /messages?page=1` (`ContactsApiTest`): периодически возвращает `401 Unauthorized` на валидном токене/сессии.
+- `PATCH /invoices/{id}` с `text/plain` / `PUT /invoices/{id}`: стенд принимает невалидный `Content-Type` (`200`) и строже валидирует billing-поля (`422`), а часть запросов падает по `404` при очистке/изменении shared-данных.
+- `ConnectTimeout` / `Connection reset` / `Network is unreachable` к `api.practicesoftwaretesting.com:443`: сетевые обрывы самого стенда (для cleanup-методов добавлен `TestChecks.retryNetwork`).
