@@ -14,6 +14,7 @@ public final class AuthTokenManager {
     private static final long FALLBACK_TOKEN_TTL_MILLIS = TimeUnit.MINUTES.toMillis(5);
     private static final long EXPIRY_SAFETY_MILLIS = TimeUnit.SECONDS.toMillis(30);
     private static final ConcurrentHashMap<Key, CachedToken> TOKENS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Key, Object> KEY_LOCKS = new ConcurrentHashMap<>();
     private AuthTokenManager() { }
     public static String login(RequestSpecification base, String email, String password, String role) {
         String baseUri = ApiConfig.baseUriFor(base);
@@ -22,33 +23,39 @@ public final class AuthTokenManager {
         if (existing != null && existing.validAt(System.currentTimeMillis())) {
             return existing.value;
         }
-        if (existing != null) {
-            invalidate(baseUri, role, email);
-        }
-
-        LoginResult result = requestLogin(base, email, password, role);
-        if (result.response.statusCode() == 423 && "user".equalsIgnoreCase(role)) {
-            for (ApiConfig.AccountCredentials fallback : ApiConfig.fallbackAccounts(role, password)) {
-                if (fallback.email().equalsIgnoreCase(email)) continue;
-                result = requestLogin(base, fallback.email(), fallback.password(), role + " fallback");
-                if (result.response.statusCode() != 423) break;
+        synchronized (KEY_LOCKS.computeIfAbsent(key, ignored -> new Object())) {
+            existing = TOKENS.get(key);
+            if (existing != null && existing.validAt(System.currentTimeMillis())) {
+                return existing.value;
             }
+            if (existing != null) {
+                invalidate(baseUri, role, email);
+            }
+
+            LoginResult result = requestLogin(base, email, password, role);
+            if (result.response.statusCode() == 423 && "user".equalsIgnoreCase(role)) {
+                for (ApiConfig.AccountCredentials fallback : ApiConfig.fallbackAccounts(role, password)) {
+                    if (fallback.email().equalsIgnoreCase(email)) continue;
+                    result = requestLogin(base, fallback.email(), fallback.password(), role + " fallback");
+                    if (result.response.statusCode() != 423) break;
+                }
+            }
+            if (result.response.statusCode() != 200) {
+                invalidate(baseUri, role, email);
+                throw new AssertionError("Login failed for role '" + role + "' (HTTP " + result.response.statusCode()
+                        + "). Check the configured seed account, password, and whether the staging account is locked. "
+                        + "Credentials and response body are omitted.");
+            }
+            String token = result.response.jsonPath().getString("access_token");
+            if (token == null || token.isBlank()) {
+                invalidate(baseUri, role, email);
+                throw new AssertionError("Login succeeded for role '" + role + "' but access_token was missing; "
+                        + ApiAssertions.summary(result.response));
+            }
+            CachedToken cached = new CachedToken(token, tokenExpiry(result.response, token));
+            TOKENS.put(key, cached);
+            return cached.value;
         }
-        if (result.response.statusCode() != 200) {
-            invalidate(baseUri, role, email);
-            throw new AssertionError("Login failed for role '" + role + "' (HTTP " + result.response.statusCode()
-                    + "). Check the configured seed account, password, and whether the staging account is locked. "
-                    + "Credentials and response body are omitted.");
-        }
-        String token = result.response.jsonPath().getString("access_token");
-        if (token == null || token.isBlank()) {
-            invalidate(baseUri, role, email);
-            throw new AssertionError("Login succeeded for role '" + role + "' but access_token was missing; "
-                    + ApiAssertions.summary(result.response));
-        }
-        CachedToken cached = new CachedToken(token, tokenExpiry(result.response, token));
-        TOKENS.put(key, cached);
-        return cached.value;
     }
     public static void invalidate(String base, String role, String email) {
         TOKENS.keySet().removeIf(k -> k.baseUri.equals(base) && k.role.equals(role) && k.account.equalsIgnoreCase(email));
