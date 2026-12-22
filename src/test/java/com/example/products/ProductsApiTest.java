@@ -6,20 +6,20 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Assumptions;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
+import com.example.support.TestChecks;
 
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static com.example.support.TestChecks.*;
 
-class ProductsApiTest {
+public class ProductsApiTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static RequestSpecification base;
     private static JsonNode pageFixture;
 
-    @BeforeAll
+    @BeforeClass
     static void configure() throws Exception {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "products");
         base = ApiTestSupport.baseRequest("products");
@@ -84,14 +84,14 @@ class ProductsApiTest {
 
     @Test
     void productWritesRequireExplicitOptIn() {
-        Assumptions.assumeTrue(Boolean.parseBoolean(ApiTestSupport.setting(
+        TestChecks.assumeTrue(Boolean.parseBoolean(ApiTestSupport.setting(
                 "products.allowPersistentWrites", "PRODUCTS_ALLOW_PERSISTENT_WRITES", "false")),
                 "Product create/update/delete change shared catalog; enable products.allowPersistentWrites only on a disposable test stand");
     }
 
     @Test
     void createUpdatePatchAndDeleteProductWhenOptedIn() throws Exception {
-        Assumptions.assumeTrue(Boolean.parseBoolean(ApiTestSupport.setting(
+        TestChecks.assumeTrue(Boolean.parseBoolean(ApiTestSupport.setting(
                 "products.allowPersistentWrites", "PRODUCTS_ALLOW_PERSISTENT_WRITES", "false")),
                 "Product mutations are disabled unless explicitly enabled");
         JsonNode fixture = pageFixture.path("data").path(0);

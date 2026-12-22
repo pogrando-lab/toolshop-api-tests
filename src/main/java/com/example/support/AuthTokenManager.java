@@ -1,5 +1,6 @@
 package com.example.support;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import java.nio.charset.StandardCharsets;
@@ -9,33 +10,43 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class AuthTokenManager {
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final long FALLBACK_TOKEN_TTL_MILLIS = TimeUnit.MINUTES.toMillis(5);
     private static final long EXPIRY_SAFETY_MILLIS = TimeUnit.SECONDS.toMillis(30);
     private static final ConcurrentHashMap<Key, CachedToken> TOKENS = new ConcurrentHashMap<>();
     private AuthTokenManager() { }
     public static String login(RequestSpecification base, String email, String password, String role) {
-        Key key = new Key(ApiConfig.baseUriFor(base), role, email.toLowerCase(), fingerprint(password));
-        CachedToken cached = TOKENS.compute(key, (ignored, current) -> {
-            if (current != null && current.validAt(System.currentTimeMillis())) return current;
-            LoginResult result = requestLogin(base, email, password, role);
-            if (result.response.statusCode() == 423 && "user".equalsIgnoreCase(role)) {
-                for (ApiConfig.AccountCredentials fallback : ApiConfig.fallbackAccounts(role, password)) {
-                    if (fallback.email().equalsIgnoreCase(email)) continue;
-                    result = requestLogin(base, fallback.email(), fallback.password(), role + " fallback");
-                    if (result.response.statusCode() != 423) break;
-                }
+        String baseUri = ApiConfig.baseUriFor(base);
+        Key key = new Key(baseUri, role, email.toLowerCase(), fingerprint(password));
+        CachedToken existing = TOKENS.get(key);
+        if (existing != null && existing.validAt(System.currentTimeMillis())) {
+            return existing.value;
+        }
+        if (existing != null) {
+            invalidate(baseUri, role, email);
+        }
+
+        LoginResult result = requestLogin(base, email, password, role);
+        if (result.response.statusCode() == 423 && "user".equalsIgnoreCase(role)) {
+            for (ApiConfig.AccountCredentials fallback : ApiConfig.fallbackAccounts(role, password)) {
+                if (fallback.email().equalsIgnoreCase(email)) continue;
+                result = requestLogin(base, fallback.email(), fallback.password(), role + " fallback");
+                if (result.response.statusCode() != 423) break;
             }
-            if (result.response.statusCode() != 200) {
-                throw new AssertionError("Login failed for role '" + role + "' (HTTP " + result.response.statusCode()
-                        + "). Check the configured seed account, password, and whether the staging account is locked. "
-                        + "Credentials and response body are omitted.");
-            }
-            String token = result.response.jsonPath().getString("access_token");
-            if (token == null || token.isBlank()) {
-                throw new AssertionError("Login succeeded for role '" + role + "' but access_token was missing; response body omitted");
-            }
-            return new CachedToken(token, tokenExpiry(result.response, token));
-        });
+        }
+        if (result.response.statusCode() != 200) {
+            invalidate(baseUri, role, email);
+            throw new AssertionError("Login failed for role '" + role + "' (HTTP " + result.response.statusCode()
+                    + "). Check the configured seed account, password, and whether the staging account is locked. "
+                    + "Credentials and response body are omitted.");
+        }
+        String token = result.response.jsonPath().getString("access_token");
+        if (token == null || token.isBlank()) {
+            invalidate(baseUri, role, email);
+            throw new AssertionError("Login succeeded for role '" + role + "' but access_token was missing; response body omitted");
+        }
+        CachedToken cached = new CachedToken(token, tokenExpiry(result.response, token));
+        TOKENS.put(key, cached);
         return cached.value;
     }
     public static void invalidate(String base, String role, String email) {
@@ -70,7 +81,7 @@ public final class AuthTokenManager {
             String[] sections = token.split("\\.");
             if (sections.length < 2) return null;
             String payload = new String(Base64.getUrlDecoder().decode(sections[1]), StandardCharsets.UTF_8);
-            Number exp = new com.fasterxml.jackson.databind.ObjectMapper().readTree(payload).path("exp").numberValue();
+            Number exp = JSON.readTree(payload).path("exp").numberValue();
             return exp == null ? null : TimeUnit.SECONDS.toMillis(exp.longValue());
         } catch (Exception ignored) {
             return null;

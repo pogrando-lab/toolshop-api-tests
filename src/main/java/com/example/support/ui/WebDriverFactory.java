@@ -2,23 +2,28 @@ package com.example.support.ui;
 
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.edge.EdgeDriver;
+import org.openqa.selenium.edge.EdgeOptions;
 import org.openqa.selenium.firefox.FirefoxDriver;
+import org.openqa.selenium.firefox.FirefoxOptions;
+import org.openqa.selenium.remote.AbstractDriverOptions;
 
-import java.util.Locale;
-
-/** Creates browser instances using the configured browser and matching options. */
 public final class WebDriverFactory {
-    private WebDriverFactory() { }
+    private WebDriverFactory() {
+    }
 
     public static WebDriver create(String browserName) {
-        String browser = browserName.toLowerCase(Locale.ROOT);
-        Object options = BrowserOptionsFactory.create(browser);
-        return switch (browser) {
-            case "chrome" -> new ChromeDriver((org.openqa.selenium.chrome.ChromeOptions) options);
-            case "edge" -> new EdgeDriver((org.openqa.selenium.edge.EdgeOptions) options);
-            case "firefox" -> new FirefoxDriver((org.openqa.selenium.firefox.FirefoxOptions) options);
-            default -> throw new IllegalArgumentException("Unsupported UI_BROWSER: " + browserName);
-        };
+        AbstractDriverOptions<?> options = BrowserOptionsFactory.create(browserName);
+        if (options instanceof ChromeOptions chrome) {
+            return new ChromeDriver(chrome);
+        }
+        if (options instanceof EdgeOptions edge) {
+            return new EdgeDriver(edge);
+        }
+        if (options instanceof FirefoxOptions firefox) {
+            return new FirefoxDriver(firefox);
+        }
+        throw new IllegalArgumentException("Unsupported options type: " + options.getClass().getName());
     }
 }

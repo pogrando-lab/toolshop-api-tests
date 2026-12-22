@@ -7,19 +7,19 @@ import org.testng.ITestListener;
 import org.testng.ITestResult;
 import org.testng.SkipException;
 
-/** Captures a browser screenshot or diagnostic failure PNG for TestNG failures before closing the session. */
+/** Captures a browser screenshot for TestNG failures before closing the session. */
 public final class UiTestNgListener implements ITestListener, IConfigurationListener {
     private static final String CAPTURED_ATTR = "failureScreenshotCaptured";
     private final DriverManager drivers = DriverManager.instance();
 
     @Override
     public void onTestFailure(ITestResult result) {
-        captureAndClose(result, "FAILED");
+        captureAndClose(result);
     }
 
     @Override
     public void onConfigurationFailure(ITestResult result) {
-        captureAndClose(result, "CONFIG_ERROR");
+        captureAndClose(result);
     }
 
     @Override
@@ -32,10 +32,9 @@ public final class UiTestNgListener implements ITestListener, IConfigurationList
         drivers.close();
     }
 
-    private void captureAndClose(ITestResult result, String defaultStatus) {
+    private void captureAndClose(ITestResult result) {
         try {
-            Throwable cause = result.getThrowable();
-            if (cause instanceof SkipException) {
+            if (result.getThrowable() instanceof SkipException) {
                 return;
             }
             synchronized (result) {
@@ -45,16 +44,11 @@ public final class UiTestNgListener implements ITestListener, IConfigurationList
                 result.setAttribute(CAPTURED_ATTR, Boolean.TRUE);
             }
             String fqClass = result.getTestClass() != null ? result.getTestClass().getName() : "UnknownClass";
-            String simpleClass = fqClass.contains(".")
-                    ? fqClass.substring(fqClass.lastIndexOf('.') + 1)
-                    : fqClass;
+            String simpleClass = fqClass.contains(".") ? fqClass.substring(fqClass.lastIndexOf('.') + 1) : fqClass;
             String method = result.getMethod() != null ? result.getMethod().getMethodName() : "unknownMethod";
-            String fileLabel = simpleClass + "-" + method;
-            String displayTitle = fqClass + "#" + method + "()";
-            String status = (cause instanceof AssertionError) ? "FAILED" : defaultStatus;
 
             WebDriver driver = drivers.hasDriver() ? drivers.get() : null;
-            FailureScreenshots.captureBrowserOrCard(fileLabel, displayTitle, status, cause, driver);
+            FailureScreenshots.captureBrowser(simpleClass + "-" + method, driver);
         } catch (Exception error) {
             UiLog.warn("TestNG screenshot capture failed: " + error.getClass().getSimpleName());
         } finally {

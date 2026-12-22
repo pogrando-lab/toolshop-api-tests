@@ -7,9 +7,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -18,32 +18,32 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static com.example.support.TestChecks.*;
 
-class UsersApiTest {
+public class UsersApiTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static RequestSpecification base;
     private static String adminToken;
     private static String customerToken;
     private static final List<String> createdUserIds = new ArrayList<>();
 
-    @BeforeAll
+    @BeforeClass
     static void configure() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "users");
         base = ApiTestSupport.baseRequest("users");
         String adminEmail = ApiTestSupport.accountSetting("users", "admin", "email", ApiTestSupport.defaultAccountEmail("admin"));
         String adminPassword = ApiTestSupport.accountSetting("users", "admin", "password", "");
-        adminToken = ApiTestSupport.loginFresh(base, adminEmail, adminPassword, "admin");
+        adminToken = ApiTestSupport.login(base, adminEmail, adminPassword, "admin");
         String customerEmail = ApiTestSupport.accountSetting("users", "user", "email", ApiTestSupport.defaultAccountEmail("user"));
         String customerPassword = ApiTestSupport.accountPassword("users", "user", customerEmail, "");
-        customerToken = ApiTestSupport.loginFresh(base, customerEmail, customerPassword, "user");
+        customerToken = ApiTestSupport.login(base, customerEmail, customerPassword, "user");
     }
 
-    @AfterAll
+    @AfterClass
     static void cleanup() {
         String email = ApiTestSupport.accountSetting("users", "admin", "email", ApiTestSupport.defaultAccountEmail("admin"));
         String password = ApiTestSupport.accountPassword("users", "admin", email, "");
-        adminToken = ApiTestSupport.loginFresh(base, email, password, "admin");
+        adminToken = ApiTestSupport.login(base, email, password, "admin");
         List<String> failures = new ArrayList<>();
         for (String id : createdUserIds) {
             Response response = ApiTestSupport.bearerRequest(base, adminToken).delete("/users/" + id);

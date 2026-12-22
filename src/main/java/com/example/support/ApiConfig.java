@@ -38,7 +38,7 @@ public final class ApiConfig {
                 ? setting(property, environment, safeFallback)
                 : setting(module + "." + role + "." + field, env(module, role, field), property, environment, safeFallback);
         if ("password".equalsIgnoreCase(field) && (value == null || value.isBlank()))
-            org.junit.jupiter.api.Assumptions.assumeTrue(false, "Seed account credentials absent; configure -Dapi." + role + ".password, " + env("API", role, field) + " or application-local.properties");
+            throw new org.testng.SkipException("Seed account credentials absent; configure -Dapi." + role + ".password, " + env("API", role, field) + " or application-local.properties");
         return value;
     }
 

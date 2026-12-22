@@ -6,21 +6,21 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import com.example.support.TestChecks;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static com.example.support.TestChecks.*;
 
-class ProductSpecApiTest {
+public class ProductSpecApiTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String LIST = "/products/%s/specs";
     private static RequestSpecification base;
     private static String productId;
 
-    @BeforeAll
+    @BeforeClass
     static void configure() throws Exception {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "productSpec");
         base = ApiTestSupport.baseRequest("productSpec");
@@ -47,7 +47,7 @@ class ProductSpecApiTest {
     void rejectsUnauthenticatedCreateAndInvalidBody() {
         Map<String, Object> body = Map.of("spec_name", "Test", "spec_value", "1.5", "spec_unit", "kg");
         assertStatus(ApiTestSupport.jsonRequest(base).body(body).post(LIST.formatted(productId)), 401, "POST specs without auth");
-        String token = ApiTestSupport.loginFresh(base,
+        String token = ApiTestSupport.login(base,
                 ApiTestSupport.accountSetting("productSpec", "admin", "email", ApiTestSupport.defaultAccountEmail("admin")),
                 ApiTestSupport.accountSetting("productSpec", "admin", "password", ""), "admin");
         assertStatus(ApiTestSupport.jsonRequest(base, token).body(Map.of()).post(LIST.formatted(productId)), 422, "POST specs empty body as admin");
@@ -71,10 +71,10 @@ class ProductSpecApiTest {
 
     @Test
     void createsReadsUpdatesAndDeletesSpecificationWhenOptedIn() throws Exception {
-        Assumptions.assumeTrue(Boolean.parseBoolean(ApiTestSupport.setting(
+        TestChecks.assumeTrue(Boolean.parseBoolean(ApiTestSupport.setting(
                 "productSpec.allowPersistentWrites", "PRODUCT_SPEC_ALLOW_PERSISTENT_WRITES", "false")),
                 "Specification mutations are disabled unless explicitly enabled");
-        String token = ApiTestSupport.loginFresh(base,
+        String token = ApiTestSupport.login(base,
                 ApiTestSupport.accountSetting("productSpec", "admin", "email", ApiTestSupport.defaultAccountEmail("admin")),
                 ApiTestSupport.accountSetting("productSpec", "admin", "password", ""), "admin");
         Map<String, Object> body = Map.of("spec_name", "API test " + System.nanoTime(), "spec_value", "1.5", "spec_unit", "kg");

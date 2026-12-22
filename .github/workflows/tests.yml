@@ -54,43 +54,6 @@ jobs:
             target/surefire-reports/**
             target/site/**
 
-  ui-junit-tests:
-    name: UI tests (JUnit)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      UI_BASE_URL: https://practicesoftwaretesting.com
-      UI_BROWSER: chrome
-      UI_HEADLESS: "true"
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: maven
-
-      - name: Set up Chrome
-        uses: browser-actions/setup-chrome@v2
-
-      - name: Run JUnit UI test
-        run: mvn -B -Pui test
-
-      - name: Upload JUnit UI reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ui-junit-reports
-          if-no-files-found: ignore
-          path: |
-            target/surefire-reports/**
-            artifacts/**
-            test-output/**
-
   ui-testng-tests:
     name: UI tests (TestNG)
     runs-on: ubuntu-latest
@@ -115,7 +78,7 @@ jobs:
         uses: browser-actions/setup-chrome@v2
 
       - name: Run TestNG UI test
-        run: mvn -B -Pui-testng test
+        run: mvn -B -Pui test
 
       - name: Upload TestNG UI reports
         if: always()

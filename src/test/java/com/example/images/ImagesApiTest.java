@@ -9,18 +9,18 @@ import io.restassured.common.mapper.TypeRef;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 
 import java.util.List;
 
 import static io.restassured.RestAssured.given;
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.example.support.TestChecks.assertAll;
+import static com.example.support.TestChecks.assertFalse;
+import static com.example.support.TestChecks.assertNotNull;
+import static com.example.support.TestChecks.assertTrue;
 
-class ImagesApiTest {
+public class ImagesApiTest {
     private static final String IMAGES_ROUTE = "/images";
     private static final String UNKNOWN_IMAGES_ROUTE = "/images/not-found";
 
@@ -30,7 +30,7 @@ class ImagesApiTest {
 
     private static RequestSpecification baseRequest;
 
-    @BeforeAll
+    @BeforeClass
     static void setUp() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "images");
         baseRequest = ApiTestSupport.baseRequest("images");

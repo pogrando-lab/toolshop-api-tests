@@ -6,15 +6,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 
 import java.util.List;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static com.example.support.TestChecks.*;
 
-class ReportApiTest {
+public class ReportApiTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final List<ReportCase> REPORTS = List.of(
             new ReportCase("/reports/total-sales-per-country", new String[]{"billing_country", "total_sales"}, 0, false),
@@ -29,15 +29,15 @@ class ReportApiTest {
     private static String adminToken;
     private static String userToken;
 
-    @BeforeAll
+    @BeforeClass
     static void configure() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "report");
         base = ApiTestSupport.baseRequest("report");
-        adminToken = ApiTestSupport.loginFresh(base,
+        adminToken = ApiTestSupport.login(base,
                 ApiTestSupport.accountSetting("report", "admin", "email", ApiTestSupport.defaultAccountEmail("admin")),
                 ApiTestSupport.accountSetting("report", "admin", "password", ""), "admin");
         String userEmail = ApiTestSupport.accountSetting("report", "user", "email", ApiTestSupport.defaultAccountEmail("user"));
-        userToken = ApiTestSupport.loginFresh(base, userEmail,
+        userToken = ApiTestSupport.login(base, userEmail,
                 ApiTestSupport.accountPassword("report", "user", userEmail, ""), "user");
     }
 

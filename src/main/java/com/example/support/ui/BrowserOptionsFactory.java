@@ -3,14 +3,18 @@ package com.example.support.ui;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.edge.EdgeOptions;
 import org.openqa.selenium.firefox.FirefoxOptions;
+import org.openqa.selenium.remote.AbstractDriverOptions;
 
 import java.util.Locale;
 
-/** Builds browser-specific options from UI configuration. */
 public final class BrowserOptionsFactory {
-    private BrowserOptionsFactory() { }
+    private BrowserOptionsFactory() {
+    }
 
-    public static Object create(String browserName) {
+    public static AbstractDriverOptions<?> create(String browserName) {
+        if (browserName == null || browserName.isBlank()) {
+            throw new IllegalArgumentException("UI_BROWSER must not be blank");
+        }
         return switch (browserName.toLowerCase(Locale.ROOT)) {
             case "chrome" -> chromeOptions();
             case "edge" -> edgeOptions();

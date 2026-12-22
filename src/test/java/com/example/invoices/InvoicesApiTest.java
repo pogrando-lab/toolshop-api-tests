@@ -9,14 +9,13 @@ import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.testng.annotations.AfterMethod;
+import com.example.support.TestChecks;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+import com.example.support.TestChecks.Executable;
+import org.testng.annotations.DataProvider;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -29,13 +28,13 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import static io.restassured.RestAssured.given;
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.example.support.TestChecks.assertAll;
+import static com.example.support.TestChecks.assertEquals;
+import static com.example.support.TestChecks.assertFalse;
+import static com.example.support.TestChecks.assertNotNull;
+import static com.example.support.TestChecks.assertTrue;
 
-class InvoicesApiTest {
+public class InvoicesApiTest {
     private static final String DEFAULT_USER_EMAIL = ApiTestSupport.defaultAccountEmail("user");
     private static final String DEFAULT_USER_PASSWORD = "";
     private static final String DEFAULT_ADMIN_EMAIL = ApiTestSupport.defaultAccountEmail("admin");
@@ -72,7 +71,7 @@ class InvoicesApiTest {
 
     private final Map<String, Set<String>> createdCartProducts = new LinkedHashMap<>();
 
-    @BeforeAll
+    @BeforeClass
     static void setUp() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "invoices");
         baseRequest = ApiTestSupport.baseRequest().accept(ContentType.JSON);
@@ -81,43 +80,43 @@ class InvoicesApiTest {
         userPassword = ApiTestSupport.accountPassword("invoices", "user", userEmail, DEFAULT_USER_PASSWORD);
         adminEmail = ApiTestSupport.accountSetting("invoices", "admin", "email", DEFAULT_ADMIN_EMAIL);
         adminPassword = ApiTestSupport.accountPassword("invoices", "admin", adminEmail, DEFAULT_ADMIN_PASSWORD);
-        userToken = ApiTestSupport.loginFresh(baseRequest, userEmail, userPassword, "user");
-        adminToken = ApiTestSupport.loginFresh(baseRequest, adminEmail, adminPassword, "admin");
+        userToken = ApiTestSupport.login(baseRequest, userEmail, userPassword, "user");
+        adminToken = ApiTestSupport.login(baseRequest, adminEmail, adminPassword, "admin");
     }
 
-    @BeforeEach
+    @BeforeMethod
     void refreshTokens() {
         // This class can run longer than the staging access-token lifetime.
-        userToken = ApiTestSupport.loginFresh(baseRequest, userEmail, userPassword, "user");
-        adminToken = ApiTestSupport.loginFresh(baseRequest, adminEmail, adminPassword, "admin");
+        userToken = ApiTestSupport.login(baseRequest, userEmail, userPassword, "user");
+        adminToken = ApiTestSupport.login(baseRequest, adminEmail, adminPassword, "admin");
     }
 
-    @AfterEach
+    @AfterMethod
     void cleanUpCarts() {
         List<Executable> cleanup = new ArrayList<>();
         for (Map.Entry<String, Set<String>> cart : createdCartProducts.entrySet()) {
             for (String productId : cart.getValue()) {
                 cleanup.add(() -> {
-                    Response removeProduct = given()
+                    Response removeProduct = com.example.support.TestChecks.retryNetwork(3, () -> given()
                             .spec(bearerRequest(adminToken))
                             .pathParam("cartId", cart.getKey())
                             .pathParam("productId", productId)
                             .delete("/carts/{cartId}/product/{productId}")
                             .then()
                             .extract()
-                            .response();
+                            .response());
                     assertStatusOneOf(removeProduct, List.of(204, 404, 409),
                             "Cleanup DELETE /carts/{cartId}/product/{productId}");
                 });
             }
             cleanup.add(() -> {
-                Response deleteCart = given()
+                Response deleteCart = com.example.support.TestChecks.retryNetwork(3, () -> given()
                         .spec(bearerRequest(adminToken))
                         .pathParam("cartId", cart.getKey())
                         .delete("/carts/{cartId}")
                         .then()
                         .extract()
-                        .response();
+                        .response());
                 assertStatusOneOf(deleteCart, List.of(204, 404), "Cleanup DELETE /carts/{cartId}");
             });
         }
@@ -148,8 +147,7 @@ class InvoicesApiTest {
         assertPageShape(page, "GET /invoices?page=1 as admin");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void invoiceListWithoutValidTokenReturns401(String tokenMode) {
         Response response = getInvoices(tokenMode.equals("missing") ? null : INVALID_TOKEN, 1);
         assertError(response, 401, "Unauthorized", "GET /invoices with " + tokenMode + " token");
@@ -187,8 +185,7 @@ class InvoicesApiTest {
         assertInvoiceShape(invoice, responseBody(response));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void createInvoiceWithoutValidTokenReturns401(String tokenMode) {
         RequestSpecification request = jsonRequest(tokenMode.equals("missing") ? null : INVALID_TOKEN);
         Response response = postInvoice(request, invoiceRequest(unknownId()));
@@ -313,8 +310,7 @@ class InvoicesApiTest {
         assertEquals(created.id(), response.jsonPath().getString("id"), responseBody(response));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void getInvoiceWithoutValidTokenReturns401(String tokenMode) {
         InvoiceResponse invoice = invoiceFixture();
         Response response = getInvoice(tokenMode.equals("missing") ? null : INVALID_TOKEN, invoice.id());
@@ -373,8 +369,7 @@ class InvoicesApiTest {
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void putInvoiceWithoutValidTokenReturns401(String tokenMode) {
         InvoiceResponse invoice = invoiceFixture();
         RequestSpecification request = jsonRequest(tokenMode.equals("missing") ? null : INVALID_TOKEN);
@@ -444,8 +439,7 @@ class InvoicesApiTest {
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void patchInvoiceWithoutValidTokenReturns401(String tokenMode) {
         InvoiceResponse invoice = invoiceFixture();
         RequestSpecification request = jsonRequest(tokenMode.equals("missing") ? null : INVALID_TOKEN);
@@ -517,8 +511,7 @@ class InvoicesApiTest {
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void downloadPdfWithoutValidTokenReturns401(String tokenMode) {
         InvoiceResponse invoice = invoiceFixture();
         Response response = getPdf(tokenMode.equals("missing") ? null : INVALID_TOKEN, invoice.invoiceNumber());
@@ -557,8 +550,7 @@ class InvoicesApiTest {
                 "Unexpected PDF status " + result.status() + "; " + responseBody(response));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void pdfStatusWithoutValidTokenReturns401(String tokenMode) {
         InvoiceResponse invoice = invoiceFixture();
         Response response = getPdfStatus(tokenMode.equals("missing") ? null : INVALID_TOKEN,
@@ -611,8 +603,7 @@ class InvoicesApiTest {
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void updateInvoiceStatusWithoutValidTokenReturns401(String tokenMode) {
         InvoiceResponse invoice = invoiceFixture();
         RequestSpecification request = jsonRequest(tokenMode.equals("missing") ? null : INVALID_TOKEN);
@@ -701,8 +692,7 @@ class InvoicesApiTest {
                 "GET " + INVOICE_SEARCH_ROUTE + "/not-found");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void getInvoiceSearchWithoutValidTokenReturns401(String tokenMode) {
         Response response = getInvoiceSearch(tokenMode.equals("missing") ? null : INVALID_TOKEN, "INV-TEST", 1);
         assertError(response, 401, "Unauthorized", "GET /invoices/search with " + tokenMode + " token");
@@ -732,8 +722,7 @@ class InvoicesApiTest {
                 "QUERY search omitted " + invoice.invoiceNumber() + "; " + responseBody(response));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void queryInvoiceSearchWithoutValidTokenReturns401(String tokenMode) {
         RequestSpecification request = jsonRequest(tokenMode.equals("missing") ? null : INVALID_TOKEN);
         Response response = given()
@@ -795,7 +784,7 @@ class InvoicesApiTest {
                         .orElse(null);
                 invoiceFixtureLoaded = true;
             }
-            Assumptions.assumeTrue(sharedInvoice != null,
+            TestChecks.assumeTrue(sharedInvoice != null,
                     "No existing user invoice is available; Swagger v5 has no DELETE /invoices operation");
             return sharedInvoice;
         }
@@ -1257,11 +1246,16 @@ class InvoicesApiTest {
                 PERSISTENT_WRITES_PROPERTY,
                 PERSISTENT_WRITES_ENV,
                 "false");
-        Assumptions.assumeTrue(Boolean.parseBoolean(enabled),
+        TestChecks.assumeTrue(Boolean.parseBoolean(enabled),
                 operation + " creates an invoice that Swagger v5 does not allow deleting. "
                         + "Set -D" + PERSISTENT_WRITES_PROPERTY + "=true to run it.");
     }
 
     private record CartFixture(String id, String productId) {
+    }
+
+    @DataProvider(name = "invalidAuthModes")
+    public Object[][] invalidAuthModes() {
+        return new Object[][]{{"missing"}, {"invalid"}};
     }
 }

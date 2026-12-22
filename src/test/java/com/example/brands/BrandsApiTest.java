@@ -9,12 +9,11 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import com.example.support.ApiTestSupport;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
+import com.example.support.TestChecks.Executable;
+import org.testng.annotations.DataProvider;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,13 +22,13 @@ import java.util.function.Supplier;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.is;
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.example.support.TestChecks.assertAll;
+import static com.example.support.TestChecks.assertEquals;
+import static com.example.support.TestChecks.assertFalse;
+import static com.example.support.TestChecks.assertNotNull;
+import static com.example.support.TestChecks.assertTrue;
 
-class BrandsApiTest {
+public class BrandsApiTest {
     private static final int SEARCH_RETRY_ATTEMPTS = 3;
     private static final long SEARCH_RETRY_DELAY_MILLIS = 200;
     private static final String DEFAULT_ADMIN_EMAIL = ApiTestSupport.defaultAccountEmail("admin");
@@ -43,7 +42,7 @@ class BrandsApiTest {
 
     private final List<String> createdBrandIds = new ArrayList<>();
 
-    @BeforeAll
+    @BeforeClass
     static void setUp() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "brands");
 
@@ -55,7 +54,7 @@ class BrandsApiTest {
         adminToken = ApiTestSupport.login(baseRequest, email, password, "admin");
     }
 
-    @AfterEach
+    @AfterMethod
     void cleanUpBrands() {
         List<Executable> cleanup = new ArrayList<>();
         for (String brandId : createdBrandIds) {
@@ -307,8 +306,7 @@ class BrandsApiTest {
                 .statusCode(404);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void deleteBrandWithoutValidTokenReturns401(String tokenMode) {
         BrandResponse created = createBrand(uniqueBrand());
         RequestSpecification request = tokenMode.equals("missing")
@@ -533,5 +531,10 @@ class BrandsApiTest {
 
     private static String uniqueName() {
         return uniqueBrand().getName();
+    }
+
+    @DataProvider(name = "invalidAuthModes")
+    public Object[][] invalidAuthModes() {
+        return new Object[][]{{"missing"}, {"invalid"}};
     }
 }

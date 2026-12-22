@@ -11,12 +11,11 @@ import io.restassured.common.mapper.TypeRef;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
+import com.example.support.TestChecks.Executable;
+import org.testng.annotations.DataProvider;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,13 +26,13 @@ import java.util.Set;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.example.support.TestChecks.assertAll;
+import static com.example.support.TestChecks.assertEquals;
+import static com.example.support.TestChecks.assertFalse;
+import static com.example.support.TestChecks.assertNotNull;
+import static com.example.support.TestChecks.assertTrue;
 
-class FavoritesApiTest {
+public class FavoritesApiTest {
     private static final String DEFAULT_USER_EMAIL = ApiTestSupport.defaultAccountEmail("user");
     private static final String DEFAULT_USER_PASSWORD = "";
     private static final String DEFAULT_ADMIN_EMAIL = ApiTestSupport.defaultAccountEmail("admin");
@@ -52,7 +51,7 @@ class FavoritesApiTest {
 
     private final Map<String, String> createdFavoriteTokens = new LinkedHashMap<>();
 
-    @BeforeAll
+    @BeforeClass
     static void setUp() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "favorites");
         baseRequest = ApiTestSupport.baseRequest().accept(ContentType.JSON);
@@ -65,7 +64,7 @@ class FavoritesApiTest {
                 ApiTestSupport.accountSetting("favorites", "admin", "password", DEFAULT_ADMIN_PASSWORD), "admin");
     }
 
-    @AfterEach
+    @AfterMethod
     void cleanUpFavorites() {
         List<Executable> cleanup = new ArrayList<>();
         for (Map.Entry<String, String> created : createdFavoriteTokens.entrySet()) {
@@ -75,7 +74,8 @@ class FavoritesApiTest {
                 boolean allNotFound = true;
                 Response lastResponse = null;
                 for (String token : tokens) {
-                    lastResponse = deleteFavorite(token, created.getKey());
+                    lastResponse = com.example.support.TestChecks.retryNetwork(3,
+                            () -> deleteFavorite(token, created.getKey()));
                     if (lastResponse.statusCode() == 204) {
                         deleted = true;
                         break;
@@ -122,8 +122,7 @@ class FavoritesApiTest {
         assertNotNull(response.as(new TypeRef<List<FavoriteWithProductResponse>>() { }), "Admin favorites response must be a list");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void listingFavoritesWithoutValidTokenReturns401(String tokenMode) {
         Response response = getFavorites(tokenMode.equals("missing") ? null : INVALID_TOKEN);
         assertError(response, 401, "Unauthorized",
@@ -176,8 +175,7 @@ class FavoritesApiTest {
         assertStatus(response, 201, "POST /favorites as admin");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void addingFavoriteWithoutValidTokenReturns401(String tokenMode) {
         RequestSpecification request = tokenMode.equals("missing")
                 ? jsonRequest(null)
@@ -279,8 +277,7 @@ class FavoritesApiTest {
         assertStatus(response, 200, "GET /favorites/{favoriteId} as admin");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void gettingFavoriteWithoutValidTokenReturns401(String tokenMode) {
         FavoriteResponse favorite = createFavorite(userToken, availableProductId(userToken));
         String token = tokenMode.equals("missing") ? null : INVALID_TOKEN;
@@ -337,8 +334,7 @@ class FavoritesApiTest {
         assertStatus(response, 204, "DELETE /favorites/{favoriteId} as admin");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void deletingFavoriteWithoutValidTokenReturns401(String tokenMode) {
         FavoriteResponse favorite = createFavorite(userToken, availableProductId(userToken));
         String token = tokenMode.equals("missing") ? null : INVALID_TOKEN;
@@ -580,4 +576,9 @@ class FavoritesApiTest {
         return ApiTestSupport.unknownId();
     }
 
+
+    @DataProvider(name = "invalidAuthModes")
+    public Object[][] invalidAuthModes() {
+        return new Object[][]{{"missing"}, {"invalid"}};
+    }
 }

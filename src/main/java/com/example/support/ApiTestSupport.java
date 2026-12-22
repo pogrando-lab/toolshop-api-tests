@@ -1,13 +1,11 @@
 package com.example.support;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
 import io.restassured.builder.RequestSpecBuilder;
 import io.restassured.config.HttpClientConfig;
 import io.restassured.config.ObjectMapperConfig;
 import io.restassured.config.RestAssuredConfig;
-import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 
@@ -18,7 +16,6 @@ import static io.restassured.config.LogConfig.logConfig;
 public final class ApiTestSupport {
     private static final int DEFAULT_CONNECT_TIMEOUT_MILLIS = 10_000;
     private static final int DEFAULT_READ_TIMEOUT_MILLIS = 20_000;
-    private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
 
     private ApiTestSupport() {
     }
@@ -77,18 +74,6 @@ public final class ApiTestSupport {
         return AuthTokenManager.login(baseRequest, email, password, role);
     }
 
-    /** Logs in without reusing a cached token, for long-running suites and cleanup. */
-    public static String loginFresh(
-            RequestSpecification baseRequest,
-            String email,
-            String password,
-            String role
-    ) {
-        // Retained for source compatibility. The manager returns a cached token while
-        // it is safely before expiry and performs a new login only after expiry.
-        return AuthTokenManager.login(baseRequest, email, password, role);
-    }
-
     public static String accountSetting(
             String module,
             String role,
@@ -113,23 +98,6 @@ public final class ApiTestSupport {
 
     public static void assertStatus(Response response, int expectedStatus, String description) {
         ApiAssertions.status(response, expectedStatus, description);
-    }
-
-    public static void assertStatus(int actualStatus, int expectedStatus, String responseBody, String description) {
-        if (actualStatus != expectedStatus) {
-            throw new AssertionError(description + " expected HTTP " + expectedStatus + " but got HTTP " + actualStatus + "; response body omitted");
-        }
-    }
-
-    public static void assertStatusOneOf(
-            int actualStatus,
-            Collection<Integer> expectedStatuses,
-            String responseBody,
-            String description
-    ) {
-        if (!expectedStatuses.contains(actualStatus)) {
-            throw new AssertionError(description + " expected one of " + expectedStatuses + " but got HTTP " + actualStatus + "; response body omitted");
-        }
     }
 
     public static void assertStatusOneOf(

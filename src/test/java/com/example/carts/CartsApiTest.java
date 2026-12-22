@@ -8,12 +8,11 @@ import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
+import com.example.support.TestChecks.Executable;
+import org.testng.annotations.DataProvider;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,13 +23,13 @@ import java.util.Set;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.example.support.TestChecks.assertAll;
+import static com.example.support.TestChecks.assertEquals;
+import static com.example.support.TestChecks.assertFalse;
+import static com.example.support.TestChecks.assertNotNull;
+import static com.example.support.TestChecks.assertTrue;
 
-class CartsApiTest {
+public class CartsApiTest {
     private static final String DEFAULT_ADMIN_EMAIL = ApiTestSupport.defaultAccountEmail("admin");
     private static final String DEFAULT_ADMIN_PASSWORD = "";
     private static final ObjectMapper MAPPER = new ObjectMapper()
@@ -43,7 +42,7 @@ class CartsApiTest {
 
     private final Map<String, Set<String>> createdCartProducts = new LinkedHashMap<>();
 
-    @BeforeAll
+    @BeforeClass
     static void setUp() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "carts");
 
@@ -54,7 +53,7 @@ class CartsApiTest {
         adminToken = ApiTestSupport.login(baseRequest, email, password, "admin");
     }
 
-    @AfterEach
+    @AfterMethod
     void cleanUpCarts() {
         List<Executable> cleanup = new ArrayList<>();
         for (Map.Entry<String, Set<String>> cart : createdCartProducts.entrySet()) {

@@ -8,21 +8,21 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.Test;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.Test;
 
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static com.example.support.TestChecks.*;
 
-class TotpApiTest {
+public class TotpApiTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static RequestSpecification base;
     private static TestUser user;
     private static final java.util.List<TestUser> createdUsers = new java.util.ArrayList<>();
 
-    @BeforeAll
+    @BeforeClass
     static void configure() throws Exception {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "totp");
         base = ApiTestSupport.baseRequest("totp");
@@ -34,19 +34,23 @@ class TotpApiTest {
         assertString(setupBody, "qrCodeUrl", setup);
     }
 
-    @AfterAll
+    @AfterClass
     static void cleanupUsers() {
         if (createdUsers.isEmpty()) return;
         String adminEmail = ApiTestSupport.accountSetting("totp", "admin", "email", ApiTestSupport.defaultAccountEmail("admin"));
         String adminPassword = ApiTestSupport.accountPassword("totp", "admin", adminEmail, "");
-        String adminToken = ApiTestSupport.loginFresh(base, adminEmail, adminPassword, "admin");
+        String adminToken = ApiTestSupport.login(base, adminEmail, adminPassword, "admin");
         java.util.List<String> errors = new java.util.ArrayList<>();
-        for (TestUser created : createdUsers) {
-            Response deleted = ApiTestSupport.bearerRequest(base, adminToken).delete("/users/" + created.id());
-            if (deleted.statusCode() != 204 && deleted.statusCode() != 404)
-                errors.add("DELETE /users/" + created.id() + " returned " + ApiTestSupport.responseBody(deleted));
+        try {
+            for (TestUser created : createdUsers) {
+                Response deleted = com.example.support.TestChecks.retryNetwork(3,
+                        () -> ApiTestSupport.bearerRequest(base, adminToken).delete("/users/" + created.id()));
+                if (deleted.statusCode() != 204 && deleted.statusCode() != 404)
+                    errors.add("DELETE /users/" + created.id() + " returned " + ApiTestSupport.responseBody(deleted));
+            }
+        } finally {
+            createdUsers.clear();
         }
-        createdUsers.clear();
         if (!errors.isEmpty()) throw new AssertionError(String.join("; ", errors));
     }
 

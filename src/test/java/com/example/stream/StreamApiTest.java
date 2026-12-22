@@ -5,8 +5,8 @@ import com.example.support.SseFrame;
 import com.example.support.SseParser;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -19,15 +19,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static com.example.support.TestChecks.*;
 
-class StreamApiTest {
+public class StreamApiTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String PATH = "/sales-stream";
     private static URI baseUri;
     private static HttpClient client;
 
-    @BeforeAll
+    @BeforeClass
     static void configure() {
         baseUri = URI.create(ApiTestSupport.baseUri("stream"));
         client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
@@ -75,7 +75,11 @@ class StreamApiTest {
     void handlesInvalidRangesAndTypes() throws Exception {
         for (String query : new String[]{"limit=0&interval=100", "limit=51&interval=100", "limit=1&interval=50", "limit=abc&interval=100"}) {
             HttpResponse<String> response = request(query, null);
-            ApiTestSupport.assertStatusOneOf(response.statusCode(), Set.of(200, 400, 422), response.body(), "GET " + PATH + "?" + query);
+            assertTrue(
+                    Set.of(200, 400, 422).contains(response.statusCode()),
+                    "GET " + PATH + "?" + query + " returned unexpected HTTP " + response.statusCode()
+                            + "; " + diagnostic(response)
+            );
             if (response.statusCode() == 200) {
                 assertTrue(response.headers().firstValue("Content-Type").orElse("").contains("text/event-stream"),
                         "200 response was not SSE; " + diagnostic(response));
@@ -160,7 +164,7 @@ class StreamApiTest {
     }
 
     private static void assertStatus(HttpResponse<String> response, int expected, String description) {
-        ApiTestSupport.assertStatus(response.statusCode(), expected, response.body(), description);
+        assertEquals(expected, response.statusCode(), description + "; " + diagnostic(response));
     }
 
     private static String diagnostic(HttpResponse<String> response) {

@@ -23,7 +23,6 @@ artifacts/
 artifacts/failure-screenshots/
 test-output/
 application-local.*
-application-local.properties
 *.local.properties
 .env
 .env.*

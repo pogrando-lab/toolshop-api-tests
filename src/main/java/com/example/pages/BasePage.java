@@ -30,7 +30,4 @@ public abstract class BasePage {
         element.sendKeys(value);
     }
 
-    public String title() {
-        return driver.getTitle();
-    }
 }

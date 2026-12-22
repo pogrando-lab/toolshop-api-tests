@@ -6,17 +6,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static com.example.support.TestChecks.*;
 
-class PostcodeApiTest {
+public class PostcodeApiTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String ROUTE = "/postcode-lookup";
     private static RequestSpecification base;
 
-    @BeforeAll
+    @BeforeClass
     static void configure() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "postcode");
         base = ApiTestSupport.baseRequest("postcode");

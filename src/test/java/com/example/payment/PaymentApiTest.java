@@ -6,19 +6,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static com.example.support.TestChecks.*;
 
-class PaymentApiTest {
+public class PaymentApiTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String ROUTE = "/payment/check";
     private static RequestSpecification base;
 
-    @BeforeAll
+    @BeforeClass
     static void configure() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "payment");
         base = ApiTestSupport.baseRequest("payment");

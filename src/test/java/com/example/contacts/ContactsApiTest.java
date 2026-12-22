@@ -8,11 +8,10 @@ import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import com.example.support.TestChecks;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
+import org.testng.annotations.DataProvider;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,13 +20,13 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import static io.restassured.RestAssured.given;
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.example.support.TestChecks.assertAll;
+import static com.example.support.TestChecks.assertEquals;
+import static com.example.support.TestChecks.assertFalse;
+import static com.example.support.TestChecks.assertNotNull;
+import static com.example.support.TestChecks.assertTrue;
 
-class ContactsApiTest {
+public class ContactsApiTest {
     private static final String DEFAULT_ADMIN_EMAIL = ApiTestSupport.defaultAccountEmail("admin");
     private static final String DEFAULT_ADMIN_PASSWORD = "";
     private static final String DEFAULT_USER_EMAIL = ApiTestSupport.defaultAccountEmail("user");
@@ -48,7 +47,7 @@ class ContactsApiTest {
     private static String userToken;
     private static String sharedTestMessageId;
 
-    @BeforeAll
+    @BeforeClass
     static void setUp() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "contacts");
         baseRequest = ApiTestSupport.baseRequest().accept(ContentType.JSON);
@@ -88,7 +87,7 @@ class ContactsApiTest {
                 .filter(message -> message.id() != null && !message.id().isBlank())
                 .findFirst()
                 .orElse(null);
-        Assumptions.assumeTrue(fixture != null,
+        TestChecks.assumeTrue(fixture != null,
                 "No user-owned message is available as a read-only fixture");
 
         Response response = getMessageResponse(userToken, fixture.id());
@@ -98,8 +97,7 @@ class ContactsApiTest {
                 "User received a different message; " + responseBody(response));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void listingMessagesWithoutValidTokenReturns401(String tokenMode) {
         RequestSpecification request = tokenMode.equals("missing")
                 ? baseRequest
@@ -348,8 +346,7 @@ class ContactsApiTest {
                 () -> assertNotNull(message.createdAt(), responseBody(response)));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void getMessageWithoutValidTokenReturns401(String tokenMode) {
         RequestSpecification request = tokenMode.equals("missing")
                 ? baseRequest
@@ -441,8 +438,7 @@ class ContactsApiTest {
         assertStatus(response, 415, "POST " + REPLY_ROUTE + " with text/plain");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void replyWithoutValidTokenReturns401(String tokenMode) {
         requirePersistentWritesEnabled("POST " + REPLY_ROUTE + " with " + tokenMode + " token");
         RequestSpecification request = tokenMode.equals("missing")
@@ -524,8 +520,7 @@ class ContactsApiTest {
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void statusUpdateWithoutValidTokenReturns401(String tokenMode) {
         String messageId = testMessageId();
         RequestSpecification request = tokenMode.equals("missing")
@@ -722,7 +717,7 @@ class ContactsApiTest {
                     .filter(message -> message.id() != null && !message.id().isBlank())
                     .findFirst()
                     .orElse(null);
-            Assumptions.assumeTrue(existingMessage != null,
+            TestChecks.assumeTrue(existingMessage != null,
                     "No existing message is available as a fixture; Swagger v5 has no DELETE /messages route");
             sharedTestMessageId = existingMessage.id();
             return sharedTestMessageId;
@@ -762,7 +757,7 @@ class ContactsApiTest {
                 PERSISTENT_WRITES_PROPERTY,
                 PERSISTENT_WRITES_ENV,
                 "false");
-        Assumptions.assumeTrue(Boolean.parseBoolean(enabled),
+        TestChecks.assumeTrue(Boolean.parseBoolean(enabled),
                 operation + " can leave data because Swagger v5 has no message-delete operation. "
                         + "Set -D" + PERSISTENT_WRITES_PROPERTY + "=true to run it.");
     }
@@ -812,4 +807,9 @@ class ContactsApiTest {
         return "missing-" + UUID.randomUUID();
     }
 
+
+    @DataProvider(name = "invalidAuthModes")
+    public Object[][] invalidAuthModes() {
+        return new Object[][]{{"missing"}, {"invalid"}};
+    }
 }

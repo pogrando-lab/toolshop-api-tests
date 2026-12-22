@@ -10,12 +10,11 @@ import io.restassured.common.mapper.TypeRef;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
+import com.example.support.TestChecks.Executable;
+import org.testng.annotations.DataProvider;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,13 +22,13 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import static io.restassured.RestAssured.given;
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.example.support.TestChecks.assertAll;
+import static com.example.support.TestChecks.assertEquals;
+import static com.example.support.TestChecks.assertFalse;
+import static com.example.support.TestChecks.assertNotNull;
+import static com.example.support.TestChecks.assertTrue;
 
-class CategoriesApiTest {
+public class CategoriesApiTest {
     private static final int SEARCH_RETRY_ATTEMPTS = 3;
     private static final long SEARCH_RETRY_DELAY_MILLIS = 200;
     private static final String DEFAULT_ADMIN_EMAIL = ApiTestSupport.defaultAccountEmail("admin");
@@ -48,7 +47,7 @@ class CategoriesApiTest {
 
     private final List<String> createdCategoryIds = new ArrayList<>();
 
-    @BeforeAll
+    @BeforeClass
     static void setUp() {
         RestAssured.config = ApiTestSupport.restAssuredConfig(MAPPER, "categories");
 
@@ -61,7 +60,7 @@ class CategoriesApiTest {
         adminToken = ApiTestSupport.login(baseRequest, email, password, "admin");
     }
 
-    @AfterEach
+    @AfterMethod
     void cleanUpCategories() {
         List<Executable> cleanup = new ArrayList<>();
         for (int index = createdCategoryIds.size() - 1; index >= 0; index--) {
@@ -544,8 +543,7 @@ class CategoriesApiTest {
         getCategoryResponse(category.id(), 404, "GET /categories/tree/{categoryId} after deletion");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"missing", "invalid"})
+        @Test(dataProvider = "invalidAuthModes")
     void deleteCategoryWithoutValidTokenIsRejected(String tokenMode) {
         CategoryResponse category = createCategory(uniqueCategory(null));
         Response response = given()
@@ -926,5 +924,10 @@ class CategoriesApiTest {
         assertEquals(expectedStatus, response.statusCode(),
                 description + " expected " + expectedStatus + ", got " + response.statusCode()
                         + "; response body: " + response.asString());
+    }
+
+    @DataProvider(name = "invalidAuthModes")
+    public Object[][] invalidAuthModes() {
+        return new Object[][]{{"missing"}, {"invalid"}};
     }
 }

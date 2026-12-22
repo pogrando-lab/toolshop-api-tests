@@ -1,15 +1,15 @@
 package com.example.categories;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
+import org.testng.annotations.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.example.support.TestChecks.assertEquals;
+import static com.example.support.TestChecks.assertFalse;
+import static com.example.support.TestChecks.assertNotNull;
+import static com.example.support.TestChecks.assertNull;
+import static com.example.support.TestChecks.assertTrue;
 
-class CategoryResponseDeserializationTest {
+public class CategoryResponseDeserializationTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
