@@ -6,10 +6,13 @@ import com.example.pages.ProductPage;
 import com.example.support.ui.DriverManager;
 import com.example.support.ui.TestDataFactory;
 import com.example.support.ui.UiLog;
+import com.example.support.ui.UiTestNgListener;
 import org.testng.Assert;
+import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 
 /** TestNG entry point for the storefront scenario listed in testng.xml. */
+@Listeners(UiTestNgListener.class)
 public class StorefrontTestNg {
     @Test
     public void searchCatalogAndOpenProduct() {
